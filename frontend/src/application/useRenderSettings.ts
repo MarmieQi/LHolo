@@ -4,8 +4,8 @@ import type { RenderBridge, RenderEdit, RenderField, RenderState, RenderValues }
 
 export type OpacityField = 'fill' | 'outline';
 type NumericField = OpacityField | 'layer';
-const fields: RenderField[] = ['bounds', 'axis', 'mode', 'layer', 'fill', 'outline', 'correctionSeeThrough', 'missingSeeThrough'];
-const initial: RenderValues = { bounds: true, axis: 0, mode: 0, layer: 0, fill: 15, outline: 100,
+const fields: RenderField[] = ['bounds', 'chunkBounds', 'chunkBoundsWidth', 'axis', 'mode', 'layer', 'fill', 'outline', 'correctionSeeThrough', 'missingSeeThrough'];
+const initial: RenderValues = { bounds: true, chunkBounds: false, chunkBoundsWidth: 1, axis: 0, mode: 0, layer: 0, fill: 15, outline: 100,
   correctionSeeThrough: false, missingSeeThrough: false };
 let nextId = 0;
 const clamp = (n: number, max: number) => Math.max(0, Math.min(max, n));
@@ -99,6 +99,8 @@ export function useRenderSettings(bridge: RenderBridge) {
   const maxLayer = editor.native?.maximum[values.axis] ?? 0;
   return {
     ready: !!editor.native, structureBoundsEnabled: values.bounds, setStructureBoundsEnabled: (v: boolean) => change('bounds', v),
+    chunkBoundsEnabled: values.chunkBounds, setChunkBoundsEnabled: (v: boolean) => change('chunkBounds', v),
+    chunkBoundsWidth: values.chunkBoundsWidth, setChunkBoundsWidth: (v: number) => change('chunkBoundsWidth', v),
     layerAxis: values.axis, setLayerAxis, layerDisplayMode: values.mode, setLayerDisplayMode: (v: number) => change('mode', clamp(v, 3)),
     displayLayer: values.layer, maxLayer, layerText: editor.text.layer ?? String(values.layer + (values.axis === 2 ? 1 : 0)),
     editDisplayLayer: (t: string) => editNumber('layer', t), commitDisplayLayer: () => commitNumber('layer'), stepDisplayLayer,

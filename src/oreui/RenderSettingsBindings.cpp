@@ -15,7 +15,8 @@ std::optional<std::string> takeRenderSettingsUpdate(bool force) {
     if (!force && published == s) return std::nullopt;
     published = s;
     auto const& v = s.values;
-    return nlohmann::json{{"values", {{"bounds", v.bounds}, {"axis", structure::toInt(v.layers.axis)},
+    return nlohmann::json{{"values", {{"bounds", v.bounds}, {"chunkBounds", v.chunkBounds}, {"chunkBoundsWidth", v.chunkBoundsWidth},
+        {"axis", structure::toInt(v.layers.axis)},
         {"mode", structure::toInt(v.layers.mode)}, {"layer", v.layers.layer}, {"fill", v.fill}, {"outline", v.outline},
         {"correctionSeeThrough", v.correctionSeeThrough}, {"missingSeeThrough", v.missingSeeThrough}}},
         {"maximum", s.maximum}, {"context", s.context}, {"ack", s.ack}, {"accepted", s.accepted}}.dump();

@@ -1,13 +1,16 @@
 #pragma once
 #include "structure/LayerSettings.h"
+#include <cstddef>
 #include <variant>
 #include <vector>
 
 namespace lholo::app {
-enum class RenderField { Bounds, Axis, Mode, Layer, Fill, Outline, CorrectionSeeThrough, MissingSeeThrough };
+enum class RenderField { Bounds, ChunkBounds, ChunkBoundsWidth, Axis, Mode, Layer, Fill, Outline, CorrectionSeeThrough, MissingSeeThrough };
+inline constexpr std::size_t kRenderFieldCount = static_cast<std::size_t>(RenderField::MissingSeeThrough) + 1;
 using RenderValue = std::variant<bool, int>;
 struct RenderValues {
-    bool bounds{};
+    bool bounds{}, chunkBounds{};
+    int chunkBoundsWidth{};
     structure::LayerSettings layers;
     int fill{}, outline{}; // UI percentages; projection retains its float API
     bool correctionSeeThrough{}, missingSeeThrough{};

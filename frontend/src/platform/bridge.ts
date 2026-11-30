@@ -69,8 +69,9 @@ export interface TransformBridge {
   subscribeTransform(listener: (state: TransformState) => void): () => void;
   transform(edit: TransformEdit): void;
 }
+export const chunkBoundsWidths = [1, 3, 4];
 export interface RenderValues {
-  bounds: boolean; axis: number; mode: number; layer: number; fill: number; outline: number;
+  bounds: boolean; chunkBounds: boolean; chunkBoundsWidth: number; axis: number; mode: number; layer: number; fill: number; outline: number;
   correctionSeeThrough: boolean; missingSeeThrough: boolean;
 }
 export type RenderField = keyof RenderValues;
@@ -202,7 +203,8 @@ export function parseRender(payload: string): RenderState {
   const s = JSON.parse(payload);
   const integer = (v: unknown, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max;
   const v = s?.values;
-  if (!v || !['bounds', 'correctionSeeThrough', 'missingSeeThrough'].every(k => typeof v[k] === 'boolean')
+  if (!v || !['bounds', 'chunkBounds', 'correctionSeeThrough', 'missingSeeThrough'].every(k => typeof v[k] === 'boolean')
+    || !chunkBoundsWidths.includes(v.chunkBoundsWidth)
     || !integer(v.axis, 2) || !integer(v.mode, 3) || !integer(v.layer, 2147483647)
     || !integer(v.fill, 100) || !integer(v.outline, 100)
     || !Array.isArray(s.maximum) || s.maximum.length !== 3 || !s.maximum.every((n: unknown) => integer(n, 2147483646))

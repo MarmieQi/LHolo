@@ -27,11 +27,16 @@ OffscreenCaptureDescription const& emptyOffscreenCaptureDescription() {
 
 BoundsWireframe::~BoundsWireframe() = default;
 
-void BoundsWireframe::setBounds(BlockPos const& min, BlockPos const& max, std::uint32_t color) {
-    mColor = color;
-    if (mHasBounds && mMin == min && mMax == max) return;
+void BoundsWireframe::setBounds(
+    BlockPos const& min, BlockPos const& max, std::uint32_t color, int gridPlaneSpacing
+) {
+    // Inclusive block coordinates become exact cell boundaries.
+    BlockPos const size{max.x - min.x + 1, max.y - min.y + 1, max.z - min.z + 1};
     mMin = min;
-    mMax = max;
+    mColor = color;
+    if (mHasBounds && mSize == size && mGridPlaneSpacing == gridPlaneSpacing) return;
+    mSize = size;
+    mGridPlaneSpacing = gridPlaneSpacing;
     mHasBounds = true;
     mMesh.reset();
 }
@@ -45,13 +50,14 @@ void BoundsWireframe::render(BaseActorRenderContext& renderContext, bool renderA
     if (!mHasBounds) return;
 
     if (!renderAlphaLayer && !mMesh) {
-        // Inclusive block coordinates become exact cell boundaries.
-        float const x1 = static_cast<float>(mMax.x - mMin.x + 1);
-        float const y1 = static_cast<float>(mMax.y - mMin.y + 1);
-        float const z1 = static_cast<float>(mMax.z - mMin.z + 1);
-
-        mMesh = render::buildBoxWireframeMesh(renderContext.mScreenContext.tessellator,
-            {0,0,0}, {x1,y1,z1}, "LHoloSelectionBounds");
+        auto& tessellator = renderContext.mScreenContext.tessellator;
+        if (mGridPlaneSpacing != 0) {
+            mMesh = render::buildBoundaryGridMesh(tessellator, mSize.x, mSize.y, mSize.z, mGridPlaneSpacing);
+        } else {
+            mMesh = render::buildBoxWireframeMesh(tessellator, {0,0,0},
+                {static_cast<float>(mSize.x), static_cast<float>(mSize.y), static_cast<float>(mSize.z)},
+                "LHoloSelectionBounds");
+        }
         return;
     }
 

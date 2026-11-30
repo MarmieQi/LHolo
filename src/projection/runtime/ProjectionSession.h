@@ -2,12 +2,13 @@
 // Copyright (C) 2026  MarmieQi
 //
 // Projection-session ownership and synchronization. Projection algorithms run
-// through withLockedState, so the mutex, state and capture wireframe cannot be
+// through withLockedState, so the mutex, state and world wireframes cannot be
 // acquired or retained independently.
 
 #pragma once
 
 #include "overlay/BoundsWireframe.h"
+#include "settings/ChunkBoundsWidth.h"
 #include "projection/core/ProjectionState.h"
 #include "projection/runtime/ProjectionDimensionRules.h"
 
@@ -27,6 +28,11 @@ struct ProjectionAnchor {
     int z{};
 };
 
+struct WorldWireframes {
+    overlay::BoundsWireframe capture;
+    overlay::BoundsWireframe chunk;
+};
+
 class ProjectionSession {
 public:
     static ProjectionSession& getInstance();
@@ -41,14 +47,14 @@ public:
         using Result = std::invoke_result_t<
             Operation,
             ProjectionState&,
-            overlay::BoundsWireframe&
+            WorldWireframes&
         >;
         static_assert(!std::is_reference_v<Result> && !std::is_pointer_v<Result>);
         std::lock_guard lock(mStateMutex);
         return std::invoke(
             std::forward<Operation>(operation),
             mState,
-            mCaptureBounds
+            mWorldWireframes
         );
     }
 
@@ -58,6 +64,11 @@ public:
     void setCorrectionOutlineOpacity(float opacity);
     [[nodiscard]] bool structureBoundsEnabled() const;
     void setStructureBoundsEnabled(bool enabled);
+    [[nodiscard]] bool chunkBoundsEnabled() const;
+    void setChunkBoundsEnabled(bool enabled);
+    [[nodiscard]] int chunkBoundsWidth() const;
+    void setChunkBoundsWidth(int width);
+    void clearWorldWireframes();
     // Independent X-ray controls for wrong-state and missing-block markers.
     [[nodiscard]] bool correctionSeeThrough() const;
     void setCorrectionSeeThrough(bool enabled);
@@ -87,6 +98,8 @@ private:
     std::atomic<float> mCorrectionFillOpacity{0.15f};
     std::atomic<float> mCorrectionOutlineOpacity{1.0f};
     std::atomic_bool   mStructureBoundsEnabled{true};
+    std::atomic_bool   mChunkBoundsEnabled{false};
+    std::atomic_int    mChunkBoundsWidth{settings::kDefaultChunkBoundsWidth};
     std::atomic_bool   mCorrectionSeeThrough{false};
     std::atomic_bool   mMissingSeeThrough{false};
     std::atomic_bool   mPendingAnchor{false};
@@ -102,7 +115,7 @@ private:
 
     std::mutex               mStateMutex;
     ProjectionState          mState;
-    overlay::BoundsWireframe mCaptureBounds;
+    WorldWireframes          mWorldWireframes;
 };
 
 } // namespace lholo::projection::detail

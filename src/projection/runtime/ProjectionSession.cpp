@@ -36,6 +36,28 @@ void ProjectionSession::setStructureBoundsEnabled(bool enabled) {
     mStructureBoundsEnabled.store(enabled, std::memory_order_relaxed);
 }
 
+bool ProjectionSession::chunkBoundsEnabled() const {
+    return mChunkBoundsEnabled.load(std::memory_order_relaxed);
+}
+
+void ProjectionSession::setChunkBoundsEnabled(bool enabled) {
+    mChunkBoundsEnabled.store(enabled, std::memory_order_relaxed);
+}
+
+int ProjectionSession::chunkBoundsWidth() const {
+    return mChunkBoundsWidth.load(std::memory_order_relaxed);
+}
+
+void ProjectionSession::setChunkBoundsWidth(int width) {
+    mChunkBoundsWidth.store(width, std::memory_order_relaxed);
+}
+
+void ProjectionSession::clearWorldWireframes() {
+    std::lock_guard lock(mStateMutex);
+    mWorldWireframes.capture.clear();
+    mWorldWireframes.chunk.clear();
+}
+
 bool ProjectionSession::correctionSeeThrough() const {
     return mCorrectionSeeThrough.load(std::memory_order_relaxed);
 }

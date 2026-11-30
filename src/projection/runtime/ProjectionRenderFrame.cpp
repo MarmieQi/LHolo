@@ -51,6 +51,7 @@
 #include "mc/world/actor/Actor.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/ChunkPos.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/level/levelgen/structure/LegacyStructureSettings.h"
 
@@ -60,6 +61,7 @@ namespace lholo::projection::detail {
 namespace {
 
 void resetWorldAfterExit() {
+    ProjectionSession::getInstance().clearWorldWireframes();
     place::resetWorldSession();
     structure::capture::clear();
     structure::resetWorldSession();
@@ -297,7 +299,7 @@ void renderProjection(
 
 bool shouldSuppressProjectionHitSelect(BlockPos const& pos) {
     return ProjectionSession::getInstance().withLockedState(
-        [&](ProjectionState& root, overlay::BoundsWireframe&) {
+        [&](ProjectionState& root, WorldWireframes&) {
             if (!root.enabled) return false;
             auto suppresses=[&](ProjectionState const& state) {
             if (state.enabled && state.structure) {
@@ -351,25 +353,44 @@ void renderProjectionFrame(BaseActorRenderContext& renderContext, bool renderAlp
         return;
     }
     ProjectionSession::getInstance().withLockedState(
-        [&](ProjectionState& state, overlay::BoundsWireframe& captureBounds) {
+        [&](ProjectionState& state, WorldWireframes& wireframes) {
             if (auto const bounds = structure::capture::getBounds()) {
-                captureBounds.setBounds(
+                wireframes.capture.setBounds(
                     BlockPos{bounds->min.x, bounds->min.y, bounds->min.z},
                     BlockPos{bounds->max.x, bounds->max.y, bounds->max.z},
                     0xFF0000FF
                 );
             } else {
-                captureBounds.clear();
+                wireframes.capture.clear();
             }
-            captureBounds.render(renderContext, renderAlphaLayer);
+            wireframes.capture.render(renderContext, renderAlphaLayer);
 
             if (consumeWorldExitRequest()) {
                 worldExitPending = true;
                 return;
             }
 
-            auto const activation = structure::detail::StructureSession::getInstance().activation();
             auto* activationPlayer = renderContext.mClientInstance.getLocalPlayer();
+            if (activationPlayer && ProjectionSession::getInstance().chunkBoundsEnabled()) {
+                auto const chunk = ChunkPos{activationPlayer->getPosition()};
+                auto& region = activationPlayer->getDimensionBlockSource();
+                constexpr int chunkSize = 16;
+                int const width = ProjectionSession::getInstance().chunkBoundsWidth();
+                int const offset = (width - 1) / 2;
+                int const x = (chunk.x - offset) * chunkSize;
+                int const z = (chunk.z - offset) * chunkSize;
+                int const size = width * chunkSize;
+                wireframes.chunk.setBounds(
+                    BlockPos{x, region.getMinHeight(), z},
+                    BlockPos{x + size - 1, region.getMaxHeight() - 1, z + size - 1},
+                    0xFFFFFFFFU, chunkSize
+                );
+                wireframes.chunk.render(renderContext, renderAlphaLayer);
+            } else {
+                wireframes.chunk.clear();
+            }
+
+            auto const activation = structure::detail::StructureSession::getInstance().activation();
             bool const originDimensionReady = activation.origin && (!activation.origin->dimensionId
                 || (activationPlayer
                     && *activation.origin->dimensionId == static_cast<int>(activationPlayer->getDimensionId())));

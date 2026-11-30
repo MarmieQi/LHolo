@@ -8,13 +8,18 @@
 // Standalone tests replace only the projection setting boundary, not the
 // production action runner, session, protocol or layer clamping rules.
 namespace lholo::projection {
-namespace { float fill = .15f, outline = 1; bool bounds = true, correction{}, missing{}; }
+namespace { float fill = .15f, outline = 1; bool bounds = true, chunkBounds{}, correction{}, missing{}; }
 float getCorrectionFillOpacity() { return fill; }
 void setCorrectionFillOpacity(float v) { fill = v; }
 float getCorrectionOutlineOpacity() { return outline; }
 void setCorrectionOutlineOpacity(float v) { outline = v; }
 bool getStructureBoundsEnabled() { return bounds; }
 void setStructureBoundsEnabled(bool v) { bounds = v; }
+bool getChunkBoundsEnabled() { return chunkBounds; }
+void setChunkBoundsEnabled(bool v) { chunkBounds = v; }
+int chunkBoundsWidth = 1;
+int getChunkBoundsWidth() { return chunkBoundsWidth; }
+void setChunkBoundsWidth(int v) { chunkBoundsWidth = v; }
 bool getCorrectionSeeThrough() { return correction; }
 void setCorrectionSeeThrough(bool v) { correction = v; }
 bool getMissingSeeThrough() { return missing; }
@@ -98,6 +103,17 @@ int runRenderSettingsTests() {
     check(apply({{RenderField::Fill, 15, 20}}), "task visual style still requests global persistence");
     session.clearLoaded({}); session.resetTransform();
     check(getRenderSettingsState().maximum == std::array{0, 0, 0}, "empty session bounds");
+    state = getRenderSettingsState();
+    nlohmann::json chunkEdit{{"id", edit.id + 1}, {"context", state.context}, {"axis", 0},
+        {"changes", {{{"field", "chunkBounds"}, {"expected", false}, {"value", true}},
+                     {{"field", "chunkBoundsWidth"}, {"expected", 1}, {"value", 4}}}}};
+    auto invalidWidth = chunkEdit;
+    invalidWidth["changes"][1]["value"] = 2;
+    check(!oreui::parseRenderSettingsIntent(invalidWidth.dump()), "unsupported chunk range rejected");
+    auto const chunkIntent = oreui::parseRenderSettingsIntent(chunkEdit.dump());
+    check(chunkIntent && submitRenderSettingsEdit(*chunkIntent) && processRenderSettingsEdits()
+        && getRenderSettingsState().values.chunkBounds && getRenderSettingsState().values.chunkBoundsWidth == 4,
+        "chunk boundaries and range persist without an active structure");
     std::printf("RenderSettingsTests: %d failures\n", failures);
     return failures;
 }

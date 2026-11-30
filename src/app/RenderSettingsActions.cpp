@@ -1,6 +1,7 @@
 #include "app/RenderSettingsActions.h"
 #include "structure/StructureSession.h"
 #include "projection/Projection.h"
+#include "settings/ChunkBoundsWidth.h"
 #include <algorithm>
 #include <cmath>
 #include <mutex>
@@ -17,7 +18,7 @@ bool accepted{};
 int percent(float value) { return std::clamp(static_cast<int>(std::lround(value * 100)), 0, 100); }
 RenderSettingsState snapshot() {
     auto layers = structure::detail::StructureSession::getInstance().layerSettings();
-    return {{projection::getStructureBoundsEnabled(), layers.values,
+    return {{projection::getStructureBoundsEnabled(), projection::getChunkBoundsEnabled(), projection::getChunkBoundsWidth(), layers.values,
         percent(projection::getCorrectionFillOpacity()), percent(projection::getCorrectionOutlineOpacity()),
         projection::getCorrectionSeeThrough(), projection::getMissingSeeThrough()}, layers.maximum, layers.context, ack, accepted};
 }
@@ -25,6 +26,8 @@ RenderSettingsState snapshot() {
 RenderValue renderValue(RenderValues const& v, RenderField field) {
     switch (field) {
     case RenderField::Bounds: return v.bounds;
+    case RenderField::ChunkBounds: return v.chunkBounds;
+    case RenderField::ChunkBoundsWidth: return v.chunkBoundsWidth;
     case RenderField::Axis: return structure::toInt(v.layers.axis);
     case RenderField::Mode: return structure::toInt(v.layers.mode);
     case RenderField::Layer: return v.layers.layer;
@@ -36,7 +39,7 @@ RenderValue renderValue(RenderValues const& v, RenderField field) {
     return false;
 }
 bool validRenderEdit(RenderSettingsEdit const& edit) {
-    if (!edit.id || edit.changes.empty() || edit.changes.size() > 8 || structure::toInt(edit.axis) < 0 || structure::toInt(edit.axis) > 2) return false;
+    if (!edit.id || edit.changes.empty() || edit.changes.size() > kRenderFieldCount || structure::toInt(edit.axis) < 0 || structure::toInt(edit.axis) > 2) return false;
     std::set<RenderField> seen;
     for (auto const& c : edit.changes) {
         if (!seen.insert(c.field).second) return false;
@@ -46,8 +49,12 @@ bool validRenderEdit(RenderSettingsEdit const& edit) {
                 return n && *n >= 0 && *n <= maximum;
             };
             switch (c.field) {
-            case RenderField::Bounds: case RenderField::CorrectionSeeThrough: case RenderField::MissingSeeThrough:
+            case RenderField::Bounds: case RenderField::ChunkBounds: case RenderField::CorrectionSeeThrough: case RenderField::MissingSeeThrough:
                 return std::holds_alternative<bool>(value);
+            case RenderField::ChunkBoundsWidth: {
+                auto const width = std::get_if<int>(&value);
+                return width && settings::isChunkBoundsWidth(*width);
+            }
             case RenderField::Axis: return integerIn(2);
             case RenderField::Mode: return integerIn(3);
             case RenderField::Layer: return integerIn(2147483647);
@@ -94,6 +101,8 @@ bool processRenderSettingsEdits() {
         if (c.value == c.expected) continue;
         switch (c.field) {
         case RenderField::Bounds: projection::setStructureBoundsEnabled(std::get<bool>(c.value)); break;
+        case RenderField::ChunkBounds: projection::setChunkBoundsEnabled(std::get<bool>(c.value)); break;
+        case RenderField::ChunkBoundsWidth: projection::setChunkBoundsWidth(std::get<int>(c.value)); break;
         case RenderField::Fill: projection::setCorrectionFillOpacity(std::get<int>(c.value) / 100.0f); break;
         case RenderField::Outline: projection::setCorrectionOutlineOpacity(std::get<int>(c.value) / 100.0f); break;
         case RenderField::CorrectionSeeThrough: projection::setCorrectionSeeThrough(std::get<bool>(c.value)); break;

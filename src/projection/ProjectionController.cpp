@@ -8,8 +8,6 @@
 #include "projection/runtime/ProjectionSession.h"
 #include "projection/runtime/ProjectionLifecycle.h"
 
-#include "overlay/BoundsWireframe.h"
-
 namespace lholo::projection::detail {
 
 ProjectionController& projectionController() {
@@ -29,17 +27,13 @@ bool ProjectionController::installHooks() {
 void ProjectionController::uninstallHooks() {
     uninstallProjectionRenderHooks();
     uninstallProjectionGameHooks();
-    ProjectionSession::getInstance().withLockedState(
-        [](ProjectionState&, overlay::BoundsWireframe& captureBounds) {
-            captureBounds.clear();
-        }
-    );
+    ProjectionSession::getInstance().clearWorldWireframes();
 }
 
 void ProjectionController::disableProjection() {
     auto& session = ProjectionSession::getInstance();
     session.withLockedState(
-        [](ProjectionState& state, overlay::BoundsWireframe&) {
+        [](ProjectionState& state, WorldWireframes&) {
             resetProjectionState(state);
         }
     );

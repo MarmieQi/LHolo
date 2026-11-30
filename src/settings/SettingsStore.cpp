@@ -248,6 +248,14 @@ void readCurrent(Json const& data, Settings& out) {
     out.uiScalePercent = integer(interfaceSettings, "uiScalePercent", out.uiScalePercent, 50, 200);
     auto const rendering = section(data, "rendering");
     out.structureBoundsEnabled = rendering.value("structureBounds", out.structureBoundsEnabled);
+    auto const chunkGrid = section(rendering, "chunkGrid");
+    out.chunkBoundsEnabled = chunkGrid.value("enabled", out.chunkBoundsEnabled);
+    if (chunkGrid.contains("widthInChunks")) {
+        auto const& width = chunkGrid.at("widthInChunks");
+        if (!width.is_number_integer() || width < 1 || width > 4 || !isChunkBoundsWidth(width.get<int>()))
+            throw std::invalid_argument("Invalid rendering.chunkGrid.widthInChunks");
+        out.chunkBoundsWidth = width.get<int>();
+    }
     out.missingSeeThrough = rendering.value("missingSeeThrough", out.missingSeeThrough);
     auto const correction = section(rendering, "correction");
     out.correctionFillOpacity = correction.value("fillOpacityPercent", out.correctionFillOpacity * 100.0f) / 100.0f;
@@ -298,6 +306,7 @@ Json encode(Settings s) {
         {"version", kSettingsVersion},
         {"interface", {{"language", s.language}, {"uiScalePercent", s.uiScalePercent}}},
         {"rendering", {{"structureBounds", s.structureBoundsEnabled},
+            {"chunkGrid", {{"enabled", s.chunkBoundsEnabled}, {"widthInChunks", s.chunkBoundsWidth}}},
             {"correction", {{"fillOpacityPercent", percent(s.correctionFillOpacity)},
                 {"outlineOpacityPercent", percent(s.correctionOutlineOpacity)}, {"seeThrough", s.correctionSeeThrough}}},
             {"missingSeeThrough", s.missingSeeThrough}}},

@@ -325,6 +325,8 @@ void loadSettings() {
         projection::setCorrectionFillOpacity(settings.correctionFillOpacity);
         projection::setCorrectionOutlineOpacity(settings.correctionOutlineOpacity);
         projection::setStructureBoundsEnabled(settings.structureBoundsEnabled);
+        projection::setChunkBoundsEnabled(settings.chunkBoundsEnabled);
+        projection::setChunkBoundsWidth(settings.chunkBoundsWidth);
         projection::setCorrectionSeeThrough(settings.correctionSeeThrough);
         projection::setMissingSeeThrough(settings.missingSeeThrough);
         setMaterialHudEnabled(settings.materialHudEnabled);
@@ -397,6 +399,8 @@ void saveSettings() {
         settings.correctionFillOpacity = projection::getCorrectionFillOpacity();
         settings.correctionOutlineOpacity = projection::getCorrectionOutlineOpacity();
         settings.structureBoundsEnabled = projection::getStructureBoundsEnabled();
+        settings.chunkBoundsEnabled = projection::getChunkBoundsEnabled();
+        settings.chunkBoundsWidth = projection::getChunkBoundsWidth();
         settings.correctionSeeThrough = projection::getCorrectionSeeThrough();
         settings.missingSeeThrough = projection::getMissingSeeThrough();
         settings.materialHudEnabled = materialHudEnabled();

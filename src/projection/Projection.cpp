@@ -76,6 +76,22 @@ void setStructureBoundsEnabled(bool enabled) {
     detail::ProjectionSession::getInstance().setStructureBoundsEnabled(enabled);
 }
 
+bool getChunkBoundsEnabled() {
+    return detail::ProjectionSession::getInstance().chunkBoundsEnabled();
+}
+
+void setChunkBoundsEnabled(bool enabled) {
+    detail::ProjectionSession::getInstance().setChunkBoundsEnabled(enabled);
+}
+
+int getChunkBoundsWidth() {
+    return detail::ProjectionSession::getInstance().chunkBoundsWidth();
+}
+
+void setChunkBoundsWidth(int width) {
+    detail::ProjectionSession::getInstance().setChunkBoundsWidth(width);
+}
+
 bool getCorrectionSeeThrough() {
     return detail::ProjectionSession::getInstance().correctionSeeThrough();
 }
@@ -102,7 +118,7 @@ bool isDimensionSuspended() {
 
 BuildProgress getBuildProgress() {
     return detail::ProjectionSession::getInstance().withLockedState(
-        [](detail::ProjectionState &state, overlay::BoundsWireframe &) {
+        [](detail::ProjectionState &state, detail::WorldWireframes &) {
             if (!state.enabled || !state.structure || !state.structure->independentFiles)
                 return detail::getPublishedBuildProgress();
             auto *file = detail::selectedFileProjection(state);
@@ -112,7 +128,7 @@ BuildProgress getBuildProgress() {
 
 std::optional<MaterialProgressKey> getMaterialProgressKey() {
     return detail::ProjectionSession::getInstance().withLockedState(
-        [](detail::ProjectionState& root, overlay::BoundsWireframe&)
+        [](detail::ProjectionState& root, detail::WorldWireframes&)
             -> std::optional<MaterialProgressKey> {
             auto* selected=detail::selectedFileProjection(root);
             if (!root.enabled || !selected) return std::nullopt;
@@ -138,7 +154,7 @@ std::optional<MaterialProgressSnapshot> captureMaterialProgress(
     MaterialProgressKey const& expected
 ) {
     return detail::ProjectionSession::getInstance().withLockedState(
-        [&expected](detail::ProjectionState& root, overlay::BoundsWireframe&)
+        [&expected](detail::ProjectionState& root, detail::WorldWireframes&)
             -> std::optional<MaterialProgressSnapshot> {
             auto* selected=detail::selectedFileProjection(root);
             if (!root.enabled || !selected) return std::nullopt;
@@ -164,7 +180,7 @@ std::optional<MaterialProgressDelta> takeMaterialProgressDelta(
     bool requireSameLayer
 ) {
     return detail::ProjectionSession::getInstance().withLockedState(
-        [&expected, requireSameLayer](detail::ProjectionState& root, overlay::BoundsWireframe&)
+        [&expected, requireSameLayer](detail::ProjectionState& root, detail::WorldWireframes&)
             -> std::optional<MaterialProgressDelta> {
             auto* selected = detail::selectedFileProjection(root);
             if (!root.enabled || !selected) return std::nullopt;
@@ -220,7 +236,7 @@ bool isLayerVisible(
 std::vector<BrokenProjectionCell> takeBrokenProjectionCells(LocalPlayer& player) {
     std::vector<BrokenProjectionCell> result;
     detail::ProjectionSession::getInstance().withLockedState(
-        [&](detail::ProjectionState& state, overlay::BoundsWireframe&) {
+        [&](detail::ProjectionState& state, detail::WorldWireframes&) {
             if (!state.enabled || !state.structure) return;
             if (!projectionWorldViewMatches(state, player)) return;
             result.swap(state.pendingBrokenCells);
@@ -236,7 +252,7 @@ std::vector<BrokenProjectionCell> takeBrokenProjectionCells(LocalPlayer& player)
 ProjectionQuery queryProjection(LocalPlayer& player, BlockPos const& worldPos, bool localPlacement) {
     ProjectionQuery result{nullptr, false};
     detail::ProjectionSession::getInstance().withLockedState(
-        [&](detail::ProjectionState& state, overlay::BoundsWireframe&) {
+        [&](detail::ProjectionState& state, detail::WorldWireframes&) {
             if (!state.enabled || !state.structure) return;
             if (!projectionWorldViewMatches(state, player)) return;
             if (auto* selected=detail::selectedFileProjection(state))
@@ -250,7 +266,7 @@ std::vector<RangeCandidate> queryMissingCellsInRange(
     LocalPlayer& player, Vec3 const& center, float radius, bool localPlacement) {
     std::vector<RangeCandidate> result;
     detail::ProjectionSession::getInstance().withLockedState(
-        [&](detail::ProjectionState& state, overlay::BoundsWireframe&) {
+        [&](detail::ProjectionState& state, detail::WorldWireframes&) {
             if (!state.enabled || !state.structure) return;
             if (!projectionWorldViewMatches(state, player)) return;
             if (auto* selected=detail::selectedFileProjection(state))
@@ -263,7 +279,7 @@ std::vector<RangeCandidate> queryMissingCellsInRange(
 std::optional<RangeCandidate> queryCurrentPlacementCandidate(BlockPos const& position, int dimension) {
     std::optional<RangeCandidate> current;
     detail::ProjectionSession::getInstance().withLockedState(
-        [&](detail::ProjectionState& state, overlay::BoundsWireframe&) {
+        [&](detail::ProjectionState& state, detail::WorldWireframes&) {
             if (!state.enabled || !state.structure || state.dimensionId != dimension) return;
             auto const* selected = detail::selectedFileProjection(state);
             if (!selected) return;

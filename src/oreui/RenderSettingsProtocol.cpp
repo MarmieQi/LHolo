@@ -20,12 +20,14 @@ std::optional<app::RenderSettingsEdit> parseRenderSettingsIntent(std::string_vie
         if (axis < 0 || axis > 2) return std::nullopt;
         app::RenderSettingsEdit edit{safeId(j.at("id")), safeId(j.at("context")), structure::layerAxisFromInt(axis), {}};
         auto const& changes = j.at("changes");
-        if (!changes.is_array() || changes.empty() || changes.size() > 8) return std::nullopt;
+        if (!changes.is_array() || changes.empty() || changes.size() > app::kRenderFieldCount) return std::nullopt;
         for (auto const& c : changes) {
             auto name = c.at("field").get<std::string>();
             using F = app::RenderField;
             F field;
             if (name == "bounds") field = F::Bounds;
+            else if (name == "chunkBounds") field = F::ChunkBounds;
+            else if (name == "chunkBoundsWidth") field = F::ChunkBoundsWidth;
             else if (name == "axis") field = F::Axis;
             else if (name == "mode") field = F::Mode;
             else if (name == "layer") field = F::Layer;

@@ -39,6 +39,8 @@ int runSettingsStoreTests() {
         "material defaults preserved");
     check(json["rendering"]["correction"]["fillOpacityPercent"] == 15
         && json["rendering"]["correction"]["outlineOpacityPercent"] == 100, "clean percent values");
+    check(json["rendering"]["chunkGrid"]["enabled"] == false && json["rendering"]["chunkGrid"]["widthInChunks"] == 1,
+        "chunk boundary defaults to off and one chunk");
     check(!json["hud"]["projection"]["position"].contains("custom"), "unused custom coordinates omitted");
     check(canonical.ends_with('\n') && canonical.find("\n    \"interface\"") != std::string::npos, "ordered indented JSON with final newline");
     check(loadSettingsFile(path, loaded) && loaded == defaults, "all defaults round-trip");
@@ -51,6 +53,8 @@ int runSettingsStoreTests() {
     custom.language = "en_US";
     custom.uiScalePercent = 140;
     custom.correctionFillOpacity = 0.3f; custom.correctionOutlineOpacity = 0.7f;
+    custom.chunkBoundsEnabled = true;
+    custom.chunkBoundsWidth = 4;
     custom.structureBoundsEnabled = false; custom.correctionSeeThrough = true; custom.missingSeeThrough = true;
     custom.materialHudEnabled = true; custom.materialHudStackConversion = true; custom.materialHudMaxItems = 23;
     custom.materialHudPosition = 2; custom.hudPosition = 0;
@@ -78,6 +82,19 @@ int runSettingsStoreTests() {
     write(json.dump());
     check(loadSettingsFile(path, loaded) && loaded.guiHotkey == 'L' && loaded.guiHotkeyModifiers == 1,
         "hand-edited shortcuts accept case and surrounding whitespace");
+    json["rendering"].erase("chunkGrid");
+    json["rendering"]["chunkBounds"] = true;
+    json["rendering"]["chunkBoundsWidth"] = 4;
+    write(json.dump());
+    check(loadSettingsFile(path, loaded) && !loaded.chunkBoundsEnabled && loaded.chunkBoundsWidth == 1
+        && !loaded.structureBoundsEnabled,
+        "missing chunk grid uses defaults and ignores temporary keys");
+    saveSettingsFile(path, loaded);
+    auto const rendering = Json::parse(contents(path)).at("rendering");
+    check(rendering.at("chunkGrid") == Json{{"enabled", false}, {"widthInChunks", 1}}
+        && !rendering.contains("chunkBounds") && !rendering.contains("chunkBoundsWidth"),
+        "saving writes only the nested chunk grid fields");
+    json["rendering"] = rendering;
     json["interface"].erase("uiScalePercent");
     write(json.dump());
     check(loadSettingsFile(path, loaded) && loaded.uiScalePercent == 100,
@@ -146,6 +163,10 @@ int runSettingsStoreTests() {
 
     for (auto const* text : {"[1]", "{", "{\"version\":14}", "{\"version\":13.5}", "{\"version\":4294967309}",
         "{\"version\":13,\"hud\":{\"materials\":{\"itemsPerPage\":5.5}}}", "{\"version\":\"13\"}",
+        "{\"version\":13,\"rendering\":{\"chunkGrid\":null}}",
+        "{\"version\":13,\"rendering\":{\"chunkGrid\":{\"enabled\":1}}}",
+        "{\"version\":13,\"rendering\":{\"chunkGrid\":{\"widthInChunks\":2}}}",
+        "{\"version\":13,\"rendering\":{\"chunkGrid\":{\"widthInChunks\":\"3\"}}}",
         "{\"version\":13,\"hud\":null}", "{\"version\":13,\"hud\":{\"materials\":{\"enabled\":1}}}",
         "{\"version\":13,\"hud\":{\"projection\":{\"position\":{\"anchor\":\"oops\"}}}}",
         "{\"version\":13,\"input\":{\"hotkeys\":{\"openMenu\":\"Ctrl+Ctrl+M\"}}}",

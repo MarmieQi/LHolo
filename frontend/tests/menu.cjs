@@ -779,9 +779,9 @@ renderer.act(() => selectTrigger(0).props.onClick());
 click(labels['tasks.nav']);
 assert.equal(dropdownListeners.size, 0, 'Leaving transform cleans dropdown handlers');
 
-// Render settings migration is frontend only: exact old controls, texts and bounds, no game commands.
+// Render settings send typed edits and reflect native snapshots.
 const beforeRender = events.length;
-let renderState = {values: {bounds: true, axis: 0, mode: 0, layer: 0, fill: 15, outline: 100,
+let renderState = {values: {bounds: true, chunkBounds: false, chunkBoundsWidth: 1, axis: 0, mode: 0, layer: 0, fill: 15, outline: 100,
   correctionSeeThrough: false, missingSeeThrough: false}, maximum: [0, 0, 0], context: 10, ack: 0, accepted: false};
 const receiveRender = () => receive(JSON.stringify(renderState), 'lholo:render');
 const renderRequests = () => events.filter(e => e[0] === 'facet:request' && e[1] === 'lholo.render.intent');
@@ -797,20 +797,31 @@ const ackRender = () => {
 };
 receiveRender();
 click(labels['page.render']);
-assert.equal(selectNodes().length, 2);
+assert.equal(selectNodes().length, 3);
+assert.deepEqual(tree.root.findAllByProps({className: 'lholo-group-title'}).map(nodeText),
+  ['section.projectionStyle', 'section.layerSettings', 'section.guideLines', 'section.seeThrough', 'section.correctionStyle']
+    .map(key => labels[key]));
 assert.equal(tree.root.findAllByProps({className: 'lholo-stepper'}).length, 1);
 const pageChecks = () => tree.root.findAllByType('button').filter(node => node.props.className?.includes('lholo-checkbox'));
-assert.equal(pageChecks().length, 3);
+assert.equal(pageChecks().length, 4);
 assert(pageChecks()[0].props.className.includes('is-checked'), 'Structure bounds enabled by default');
-assert(!pageChecks()[1].props.className.includes('is-checked'), 'Correction see-through disabled by default');
-assert(!pageChecks()[2].props.className.includes('is-checked'), 'Missing see-through disabled by default');
+assert(!pageChecks()[1].props.className.includes('is-checked'), 'Chunk boundaries disabled by default');
+assert(!pageChecks()[2].props.className.includes('is-checked'), 'Correction see-through disabled by default');
+assert(!pageChecks()[3].props.className.includes('is-checked'), 'Missing see-through disabled by default');
 const renderInputs = () => tree.root.findAllByType('input');
 assert.equal(renderInputs().length, 3);
 assert.equal(renderInputs()[0].props.value, '0', 'Zero-based layer default on Y axis');
 assert.equal(renderInputs()[1].props.value, '15', 'Default fill opacity is 15%');
 assert.equal(renderInputs()[2].props.value, '100', 'Default outline opacity is 100%');
 assert(JSON.stringify(tree.toJSON()).includes('0 - 0（结构 Y 轴起点为 0）'));
-assert(JSON.stringify(tree.toJSON()).includes(labels['hint.vibrantVisuals']));
+const vibrantHint = tree.root.findByProps({className: 'lholo-muted lholo-vibrant-hint'});
+assert.equal(nodeText(vibrantHint), labels['hint.vibrantVisuals']);
+assert.equal(vibrantHint.parent.children.at(-1), vibrantHint, 'Vibrant Visuals hint follows the correction style controls');
+assert.equal(nodeText(selectTrigger(2)), '1 × 1');
+renderer.act(() => selectTrigger(2).props.onClick());
+assert.deepEqual(tree.root.findByProps({className: 'lholo-select-options'}).findAllByType('button').map(nodeText),
+  ['1 × 1', '3 × 3', '4 × 4']);
+click('4 × 4');
 renderer.act(() => selectTrigger(0).props.onClick());
 assert.deepEqual(tree.root.findByProps({className: 'lholo-select-options'}).findAllByType('button').map(nodeText),
   [labels['combo.layerAxisY'], labels['combo.layerAxisX'], labels['combo.layerAxisMaterial']]);
@@ -843,10 +854,12 @@ assert.equal(renderInputs()[1].props.value, '42', 'Incomplete opacity text resto
 renderer.act(() => pageChecks()[0].props.onClick());
 renderer.act(() => pageChecks()[1].props.onClick());
 renderer.act(() => pageChecks()[2].props.onClick());
+renderer.act(() => pageChecks()[3].props.onClick());
 click(labels['tasks.nav']); click(labels['page.render']);
 assert(!pageChecks()[0].props.className.includes('is-checked'), 'Render draft survives page navigation');
 assert(pageChecks()[1].props.className.includes('is-checked'));
 assert(pageChecks()[2].props.className.includes('is-checked'));
+assert(pageChecks()[3].props.className.includes('is-checked'));
 assert.equal(renderInputs()[1].props.value, '42');
 assert.equal(renderInputs()[2].props.value, '0');
 click(labels['button.resetCorrectionStyle']);
@@ -857,6 +870,8 @@ assert.equal(renderRequests().length, 1, 'Only one render request in flight');
 ackRender(); ackRender();
 assert.equal(renderState.values.axis, 2);
 assert.equal(renderState.values.bounds, false);
+assert.equal(renderState.values.chunkBounds, true);
+assert.equal(renderState.values.chunkBoundsWidth, 4);
 assert.equal(renderState.values.correctionSeeThrough, true);
 assert.equal(renderState.values.missingSeeThrough, true);
 const beforeNativeRender = renderRequests().length;

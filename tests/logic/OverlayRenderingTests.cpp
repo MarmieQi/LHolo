@@ -43,6 +43,33 @@ int runOverlayRenderingTests() {
         for (auto count : axisEdges) check(count == 4);
     }
 
+    for (int chunks : {1, 3, 4}) {
+        int const side = chunks * 16;
+        auto const vertices = boundaryGridVertices(side, 2, side, 16);
+        std::set<std::pair<Point, Point>> edges;
+        for (std::size_t i = 0; i < vertices.size(); i += 2) {
+            Point a{vertices[i].x, vertices[i].y, vertices[i].z};
+            Point b{vertices[i+1].x, vertices[i+1].y, vertices[i+1].z};
+            check(edges.emplace(a, b).second);
+        }
+        auto const end = static_cast<float>(side);
+        for (int plane = 0; plane <= side; plane += 16) {
+            auto const p = static_cast<float>(plane);
+            for (int y = 0; y <= 2; ++y) {
+                auto const h = static_cast<float>(y);
+                check(edges.contains({{p,h,0}, {p,h,end}}));
+                check(edges.contains({{0,h,p}, {end,h,p}}));
+            }
+            for (int block = 0; block <= side; ++block) {
+                auto const b = static_cast<float>(block);
+                check(edges.contains({{p,0,b}, {p,2,b}}));
+                check(edges.contains({{b,0,p}, {b,2,p}}));
+            }
+        }
+        check(!edges.contains({{1,0,1}, {1,2,1}}));
+        check(edges.size() == static_cast<std::size_t>(2 * (chunks + 1) * (side + 4) - (chunks + 1) * (chunks + 1)));
+    }
+
     static_assert(!std::is_copy_constructible_v<ScopedShaderColor>);
     static_assert(!std::is_move_constructible_v<ScopedShaderColor>);
     ShaderColor shader{};

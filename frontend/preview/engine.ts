@@ -9,7 +9,7 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
   const listeners = new Map<string, Set<(payload: string) => void>>();
   let generation = 0;
   let transform: TransformState = {values:{rotation:0,mirror:0,x:0,y:0,z:0},context:0,ack:0,accepted:false};
-  let render: RenderState = {values:{bounds:true,axis:0,mode:0,layer:0,fill:15,outline:100,correctionSeeThrough:false,missingSeeThrough:false},maximum:[0,0,0],context:0,ack:0,accepted:false};
+  let render: RenderState = {values:{bounds:true,chunkBounds:false,chunkBoundsWidth:1,axis:0,mode:0,layer:0,fill:15,outline:100,correctionSeeThrough:false,missingSeeThrough:false},maximum:[0,0,0],context:0,ack:0,accepted:false};
   const previewMaterials: readonly MaterialItem[] = [
     { displayName: '砂岩', typeName: 'minecraft:sandstone', iconId: 'sandstone', count: 141542, missing: 48200, available: 128 },
     { displayName: '白色混凝土', typeName: 'minecraft:white_concrete', iconId: 'white_concrete', count: 131839, missing: 131839, available: 64 },

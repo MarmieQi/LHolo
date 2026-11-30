@@ -1,6 +1,6 @@
 import React from 'react';
 import type { OpacityField, RenderSettingsControls } from '../application/useRenderSettings';
-import type { MenuLabels } from '../platform/bridge';
+import { chunkBoundsWidths, type MenuLabels } from '../platform/bridge';
 import {
   LHoloButton,
   LHoloCheckbox,
@@ -65,6 +65,24 @@ export function RenderPage({ labels, render }: { labels: MenuLabels; render: Ren
       </LHoloSettingRow>
     </LHoloSectionGroup>
 
+    <LHoloSectionGroup title={labels['section.guideLines']}>
+      <LHoloCheckbox row disabled={!render.ready} label={labels['checkbox.renderChunkBounds']}
+        value={render.chunkBoundsEnabled} onChange={render.setChunkBoundsEnabled} />
+      <LHoloSettingRow label={labels['label.chunkBoundsRange']}>
+        <LHoloSelect disabled={!render.ready} label={labels['label.chunkBoundsRange']}
+          value={chunkBoundsWidths.indexOf(render.chunkBoundsWidth)}
+          options={chunkBoundsWidths.map(width => `${width} × ${width}`)}
+          onChange={index => render.setChunkBoundsWidth(chunkBoundsWidths[index])} />
+      </LHoloSettingRow>
+    </LHoloSectionGroup>
+
+    <LHoloSectionGroup title={labels['section.seeThrough']}>
+      <LHoloCheckbox row disabled={!render.ready} label={labels['checkbox.correctionSeeThrough']}
+        value={render.correctionSeeThrough} onChange={render.setCorrectionSeeThrough} />
+      <LHoloCheckbox row disabled={!render.ready} label={labels['checkbox.missingSeeThrough']}
+        value={render.missingSeeThrough} onChange={render.setMissingSeeThrough} />
+    </LHoloSectionGroup>
+
     <LHoloSectionGroup title={labels['section.correctionStyle']}>
       {([
         ['fill', 'label.correctionFill'],
@@ -85,13 +103,6 @@ export function RenderPage({ labels, render }: { labels: MenuLabels; render: Ren
     <div className="lholo-action-row">
       <LHoloButton disabled={!render.ready} label={labels['button.resetCorrectionStyle']} onClick={render.resetCorrectionStyle} />
     </div>
-
-    <LHoloSectionGroup title={labels['section.seeThrough']}>
-      <LHoloCheckbox row disabled={!render.ready} label={labels['checkbox.correctionSeeThrough']}
-        value={render.correctionSeeThrough} onChange={render.setCorrectionSeeThrough} />
-      <LHoloCheckbox row disabled={!render.ready} label={labels['checkbox.missingSeeThrough']}
-        value={render.missingSeeThrough} onChange={render.setMissingSeeThrough} />
-    </LHoloSectionGroup>
 
     <div className="lholo-muted lholo-vibrant-hint">{labels['hint.vibrantVisuals']}</div>
   </>;

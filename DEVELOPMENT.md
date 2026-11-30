@@ -125,7 +125,7 @@ LHolo/
 │  ├─ settings/
 │  │  └─ SettingsStore.*        config.json 读写与字段映射
 │  ├─ overlay/
-│  │  └─ BoundsWireframe.*      创建结构选区的红色整体线框
+│  │  └─ BoundsWireframe.*      创建选区和区块边界共用的世界线框
 │  ├─ render/
 │  │  ├─ OverlayMaterials.h    纠错/整体边框/创建选区共享的原版材质与白纹理查找
 │  │  ├─ ScopedShaderColor.h   绘制颜色的作用域设置与恢复，不持有跨帧状态
@@ -233,7 +233,7 @@ LHolo/
 - `app/AppKernel` 是唯一启停入口，依赖 `ProjectionController` 与各外部模块；`plugin` 只调用 `app/`。
 - 内部模块不得 include `projection/Projection.h`；只有门面自身和外部消费者（`place`、`ui`、`plugin`）可以。
 - `ProjectionSession` 是运行时可变状态的唯一所有者；状态算法只能通过会话加锁的作用域回调运行，
-  mutex、`ProjectionState` 和捕获线框不能被分别取得。
+  mutex、`ProjectionState` 和世界线框不能被分别取得。
 
 模块边界必须保持清晰：
 
@@ -332,6 +332,7 @@ LHolo/
 - `projection/mesh/ProjectionSectionBuilder.*` 统一生成原版方块、液体代理、方块实体占位和纠错覆盖
   的 CPU 几何；构建输入必须来自显式只读设置，Worker 使用 `UploadMode::Never`，同步回退保持 `Buffered`。
 - 文件整体边框由 `projection/runtime/ProjectionFramePipeline` 在开启时缓存，复用 `render/BoxWireframeMesh` 批量绘制，不进入分区 Worker。
+- 区块边界在 `ProjectionRenderFrame` 的投影激活判断前提交，自有 `BoundsWireframe` 实例与创建选区共用绘制实现。XZ 使用玩家所在的原版区块，Y 使用当前维度高度。白色 1×1 网格绘制在每个区块的四面竖直边界上，共享边界只生成一次。沿用整体结构边框的原版描边材质，按范围和高度缓存为一个网格，跨区块时平移网格。关闭开关时释放网格，现有世界退出与卸载处理统一清理世界线框。开关由 `ProjectionSession` 持有，经现有渲染设置通路持久化到 `rendering.chunkGrid.enabled`，默认关闭。范围保存在 `rendering.chunkGrid.widthInChunks`，可选 1、3、4 个区块边长。
 - `projection/core/ProjectionState.h` 只声明投影运行态及资源所有权；创建、替换、清理和跨世界校验由
   `ProjectionLifecycle`/`ProjectionRenderFrame` 统一执行，状态类型本身禁止暗藏线程启动或游戏 API 调用。
 - `projection/mesh/ProjectionMeshWorker.*` 只管理单线程 executor、任务异常边界、generation 失效和完成队列；
@@ -933,7 +934,7 @@ LeviLamina Hook：
 
 - 两个 LoopbackPacketSender 发送路径：本地菜单命令。
 - `LevelRendererPlayer::renderHitSelect`：避免红/黄纠错与原版选中覆盖共面闪烁。
-- `LevelRendererPlayer::$renderBlockEntities`：在原版调用后更新/提交投影，并提交独立的创建结构选区线框；没有新增渲染 Hook。
+- `LevelRendererPlayer::$renderBlockEntities`：在原版调用后更新/提交投影，并提交独立的创建选区和区块边界线框。
 - `BlockSource::$getBlock` 两个重载和 `$getBlockEntity`（`projection` 模块）：仅在 LHolo Tessellation 的线程局部作用域内提供虚拟邻居和方块实体，作用域外立即调用原函数。
 - `LocalPlayer::$tickWorld`（`place` 模块）：轻松、手动和范围放置的每 tick 驱动。
 - `GameMode::$startBuildBlock` / `$buildBlock` / `$stopBuildBlock`（`place` 模块）：手动模式命中真实方块时的右键按下、持续、释放状态及原版重复放置抑制。

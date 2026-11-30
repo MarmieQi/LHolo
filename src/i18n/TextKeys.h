@@ -193,6 +193,9 @@
                                                                                                          \
     /* Rendering page */                                                                                 \
     LHOLO_TEXT_KEY("section.projectionStyle", SectionProjectionStyle, "")                                \
+    LHOLO_TEXT_KEY("section.guideLines", SectionGuideLines, "")                                          \
+    LHOLO_TEXT_KEY("label.chunkBoundsRange", LabelChunkBoundsRange, "")                                  \
+    LHOLO_TEXT_KEY("checkbox.renderChunkBounds", CheckboxRenderChunkBounds, "")                         \
     LHOLO_TEXT_KEY("checkbox.renderBounds", CheckboxRenderBounds, "")                                    \
     LHOLO_TEXT_KEY("section.layerSettings", SectionLayerSettings, "")                                    \
     LHOLO_TEXT_KEY("label.layerAxis", LabelLayerAxis, "")                                                \
