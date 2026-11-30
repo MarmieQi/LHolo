@@ -18,9 +18,9 @@ xmake
 
 需要核对本机游戏资源时，可显式配置 `xmake f --oreui_hbui="<目标游戏 data/gui/dist/hbui>" -y`，或用环境变量 `LHOLO_OREUI_HBUI` 覆盖。它们只作为可选构建输入，不写入源码或安装包；版本与哈希检查仍会执行。
 
-构建机需要 C++ 工具链、Node/npm 和 Python；首次缺少前端依赖时自动运行锁定版本的 `npm ci`。构建钩子验证源资源、生成前端、检查 JS 语法，随后编译原生模块，最后组装完整 `bin/LHolo/`。该目录可直接复制到 `mods`；默认构建不生成 ZIP，不自动部署或操作游戏进程。已移除 `oreui_native_only` 分支，本地与远程都生成包含 UI 的完整安装目录。
+构建机需要 C++ 工具链、Node/npm 和 Python 3.11 或更高版本。首次缺少前端依赖时自动运行锁定版本的 `npm ci`。构建钩子验证源资源、生成前端、检查 JS 语法，随后编译原生模块，最后组装完整 `bin/LHolo/`。该目录可直接复制到 `mods`；默认构建不生成 ZIP，不自动部署或操作游戏进程。已移除 `oreui_native_only` 分支，本地与远程都生成包含 UI 的完整安装目录。
 
-`lholo.oreui.package` 构建规则依赖原生 modpacker，`tools/oreui/package.lua` 提供前置资源生成和后置目录组装钩子；`build_menu.py` 管理版本适配与前端生成；`assemble_package.py` 管理安装文件清单、版本/UUID/协议标记校验和目录哈希。校验报告在 `build/oreui/package-validation.json`，不进入模组目录。该流水线始终重新生成页面，不使用旧的 build 页面作为成功回退。UUID 固定，版本来自原生 manifest 并与 tooth 校验；不会删除模组目录或覆盖配置。
+`lholo.oreui.package` 构建规则依赖原生 modpacker，`tools/oreui/package.lua` 提供前置资源生成和后置目录组装钩子；`build_menu.py` 管理版本适配与前端生成；`assemble_package.py` 管理安装文件清单、版本/UUID/协议标记校验和目录哈希。校验报告在 `build/oreui/package-validation.json`，不进入模组目录。该流水线始终重新生成页面，不使用旧的 build 页面作为成功回退。UUID 固定，版本来自原生 manifest 并与 `lip.toml` 校验；不会删除模组目录或覆盖配置。
 
 这是完整安装目录，也作为正式发行的唯一输入。构建机使用仓库内经过 SHA256 审核的目标版本依赖生成必需页面，安装者无需安装 Node、Python 或再次生成资源。GitHub 构建安装相同工具链，运行同一 `xmake` 并上传包含 `LHolo/resource_packs/LHoloUI` 的完整目录。
 
@@ -45,7 +45,7 @@ LHolo/
          └─ lholo-menu.js
 ```
 
-两个 manifest 的格式和作用不同，不得共用。`tooth.json` 仍描述发布资产、安装位置和 LeviLamina 依赖，`bin/LHolo/` 安装到 `mods/LHolo/`。
+两个 manifest 的格式和作用不同，不得共用。`lip.toml` 描述发布资产、安装位置和 LeviLamina 依赖，`bin/LHolo/` 安装到 `mods/LHolo/`。
 
 ## Mojang 清单与版本规则
 
@@ -70,14 +70,14 @@ LHolo/
 
 ## 升级、保留与回滚
 
-1. DLL、页面和桥接协议作为一个发行单元构建、安装及回滚。资源包 UUID 不变，正式发行版本递增；发布前校验原生 manifest、tooth、资源包清单与发行标签一致，避免手工维护的版本漂移。发行版本由 xmake 与 tooth 同步维护，资源包版本从原生 manifest 派生。
+1. DLL、页面和桥接协议作为一个发行单元构建、安装及回滚。资源包 UUID 不变，正式发行版本递增；发布前校验原生 manifest、`lip.toml`、资源包清单与发行标签一致，避免手工维护的版本漂移。发行版本由 xmake 与 `lip.toml` 同步维护，资源包版本从原生 manifest 派生。
 2. 正式发行计划对 LHolo 自有 JS/CSS 采用内容散列文件名作为缓存隔离方案；当前测试资源仍使用固定文件名，适配响应设置 `Cache-Control: no-store`。仍须实测新版替换后的 Gameface 缓存行为，不能仅靠资源包版本号宣称已解决。
-3. 配置和用户数据不进入发行物，也不参与资源目录清理。已有 `tooth.json` 保留 `mods/LHolo/config/config.json`；若增加持久化文件，应按真实路径补充保留策略。lip 的 `preserve_files` 是卸载阶段保留规则，并不是通用的配置备份或合并机制。
+3. 配置和用户数据不进入发行物，也不参与资源目录清理。`lip.toml` 的 `preserve` 在安装时保留已有的配置、配置备份和任务数据，卸载时保留这些文件。新增持久化文件时按实际路径更新该清单。
 4. 新版移除的自有资源必须有明确的旧文件清理策略。lip 管理安装和手动 ZIP 覆盖应分别验证；手动覆盖不能假定会删除旧文件。清理限于可确认归属 LHolo 的发行文件，不能清空整个模组目录。
 5. 更新需要退出游戏后完成，不承诺热更新。回滚恢复匹配的 DLL 和完整 UI 资源；v26.51.7 使用配置 v13，升级会保留 config.json.legacy.bak；回滚到旧版本时应先恢复相应旧配置备份。
 6. 从现有开发部署迁移时，仅处理已确认属于 LHolo 的游戏目录测试文件；不得删除或改写原版 `gameplay` bundle、其他模组资源或用户资源包设置。
 
-依据：[lip 包清单与文件保留规则](https://lip.levimc.org/concepts/package_manifest.html)、[LeviLamina 发布教程](https://docs.levimc.org/LeviLamina/developer_guides/tutorials/create_your_first_mod/)。
+依据：[lip 包清单与文件保留规则](https://levimc.org/lip/concepts/lip_toml.html)、[LeviMC 发布教程](https://levimc.org/tutorials/develop/publish-a-package/)。
 
 ## 当前技术边界与下一步
 
@@ -93,14 +93,14 @@ LHolo/
 
 日常本地构建仍使用 `xmake`，供实机测试；正式 Release 必须使用 GitHub Actions 对发行标签对应提交编译的原始 artifact ZIP，不上传本机编译包。
 
-1. 核对 `tooth.json.version`、xmake modVersion 与 `v<version>` 标签，确认发布文案。普通提交只触发构建，不自动创建 Release；在 GitHub 发布对应版本 Release 后开始自动发行。
+1. 核对 `lip.toml` 的版本、xmake modVersion 与 `v<version>` 标签，确认发布文案。普通提交只触发构建，不自动创建 Release；在 GitHub 发布对应版本 Release 后开始自动发行。
 2. `.github/workflows/release.yml` 响应 `release.published`，调用同一份可复用 `build.yml`，按发行标签检出源码，配置 LLVM 22、LeviLamina client 和关闭 PDB 的 Release 构建。原生、前端、逻辑回归和打包工具测试全部成功后，上传 `LHolo-<实际检出 SHA>-client-windows-x64` artifact。
 3. 上传任务仅接收本次发行构建返回的 artifact ID 和源码 SHA。`tools/oreui/publish_release.py` 核对标签、源码、artifact 名称/所属 run 和 GitHub SHA256，下载原始 ZIP，不重新压缩或混入本机产物。
 4. `release_package.py` 校验六项安装文件、原生/资源包版本、UUID、最低引擎要求与 UI 协议。通过后自动将原始 ZIP 作为 `LHolo-client-windows-x64.zip` 附加到现有 Release，再核对远端附件 digest。`.zip.sha256` 只作校验输入，不上传；安装包不含配置、PDB 或本机文件。
 5. 不生成或覆盖更新日志、不移动已有标签。自动流程编译或校验失败时不会上传新包，具体错误见 Actions。Release 页面可能在构建期间尚无附件，须等待发行工作流成功后下载安装包。
 6. 需要对同一标签重新编译时，可在 Actions 手动运行发行工作流并填写 `tag`，例如 `gh workflow run release.yml -f tag=v26.60.0`。成功后替换该标签的同名附件，保留文案；同标签发行任务串行执行，防止重跑互相覆盖。
 
-v26.51.7 的远程构建来源为 Actions run 40665777019，提交 68bf0f11971944e92e18394d66b3018989ff059d。包格式参照官方模板 d0a888ec116c9a00fe4dc8f28ccead4dfc6b6760；lip v3 Schema 使用 LiteLDev/lip 的 v0.34.7 版本核对，避免把当前 v4 格式直接套到本版本。
+v26.51.7 的远程构建来源为 Actions run 40665777019，提交 68bf0f11971944e92e18394d66b3018989ff059d。包格式参照官方模板 d0a888ec116c9a00fe4dc8f28ccead4dfc6b6760；lip v3 Schema 使用 LiteLDev/lip 的 v0.34.7 版本核对，对应这份历史发行。
 
 仍须持续进行干净安装、同 UUID 升级、缓存刷新、配置保留与不兼容版本提示的实机回归。
 

@@ -1,6 +1,5 @@
 import copy
 import hashlib
-import json
 from pathlib import Path
 import sys
 import tempfile
@@ -16,7 +15,7 @@ class PublishReleaseTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root / "tooth.json").write_text(json.dumps({"version": "26.60.0"}), encoding="utf-8")
+        (self.root / "lip.toml").write_text('version = "26.60.0"\n', encoding="utf-8")
         self.commit = "a" * 40
         self.data = b"original Actions ZIP"
         self.download = self.data
@@ -70,7 +69,7 @@ class PublishReleaseTests(unittest.TestCase):
         self.verify.assert_called_once_with(self.root / "release/LHolo-client-windows-x64.zip", "26.60.0")
 
     def test_wrong_tag_version_never_uploads(self):
-        with self.assertRaisesRegex(ValueError, "tooth version"):
+        with self.assertRaisesRegex(ValueError, r"lip\.toml version"):
             self.publish("v26.51.10")
         self.assertFalse(self.uploads)
 

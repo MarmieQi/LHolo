@@ -25,9 +25,9 @@ def tag_commit(repo, tag):
 
 
 def publish(repo, tag, commit, run_id, artifact_id, directory):
-    version = json.loads((release_package.PROJECT / "tooth.json").read_text(encoding="utf-8"))["version"]
+    version = release_package.package_version()
     if tag != "v" + version:
-        raise ValueError("Release tag and tooth version differ")
+        raise ValueError("Release tag and lip.toml version differ")
     checked_out = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     if checked_out != commit or tag_commit(repo, tag) != commit:
         raise ValueError("Release tag, checked-out source and build commit differ")

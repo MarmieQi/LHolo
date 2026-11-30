@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import tomllib
 import uuid
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -24,9 +25,9 @@ def main():
     version = manifest["version"]
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise ValueError("Native version must have three integer components")
-    tooth = json.loads((PROJECT / "tooth.json").read_text(encoding="utf-8-sig"))
-    if tooth["version"] != version:
-        raise ValueError("Native and tooth versions differ")
+    package = tomllib.loads((PROJECT / "lip.toml").read_text(encoding="utf-8"))
+    if package["version"] != version:
+        raise ValueError("Native and lip.toml versions differ")
     pack = json.loads(Path(__file__).with_name("resource_pack.json").read_text(encoding="utf-8"))
     identities = [pack["header"]["uuid"], pack["modules"][0]["uuid"]]
     if len(set(identities)) != 2:

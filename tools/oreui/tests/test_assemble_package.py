@@ -26,7 +26,7 @@ class PackageTests(unittest.TestCase):
         manifest = {"name": "LHolo", "entry": "LHolo.dll", "type": "native",
                     "platform": "client", "version": "26.51.5"}
         (self.native / "manifest.json").write_text(json.dumps(manifest))
-        (self.root / "tooth.json").write_text(json.dumps({"version": "26.51.5"}))
+        (self.root / "lip.toml").write_text('version = "26.51.5"\n', encoding="utf-8")
         (self.native / "LHolo.dll").write_bytes(b"native test fixture")
         (self.native / "LICENSE").write_text("license fixture")
         (self.native / "LHolo.pdb").write_bytes(b"debug symbols excluded")
@@ -55,7 +55,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(identity, json.loads(manifest_path.read_text())["header"]["uuid"])
 
     def test_version_mismatch_does_not_publish(self):
-        (self.root / "tooth.json").write_text('{"version":"99.0.0"}')
+        (self.root / "lip.toml").write_text('version = "99.0.0"\n', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "versions differ"):
             self.run_package()
         self.assertFalse((self.native / "resource_packs").exists())

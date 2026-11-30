@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import tomllib
 import zipfile
 
 PROJECT = Path(__file__).resolve().parents[2]
@@ -17,6 +18,10 @@ FILES = (
     "LHolo/resource_packs/LHoloUI/hbui/lholo-menu.js",
 )
 MARKER = b"lholo-menu-v7-settings"
+
+
+def package_version():
+    return tomllib.loads((PROJECT / "lip.toml").read_text(encoding="utf-8"))["version"]
 
 
 def validate_files(files, version):
@@ -86,9 +91,9 @@ def main():
     mode.add_argument("--verify", type=Path)
     parser.add_argument("--tag", help="Expected release tag, for example v26.51.6")
     args = parser.parse_args()
-    version = json.loads((PROJECT / "tooth.json").read_text(encoding="utf-8"))["version"]
+    version = package_version()
     if args.tag and args.tag != "v" + version:
-        raise ValueError("Release tag and tooth version differ")
+        raise ValueError("Release tag and lip.toml version differ")
     if args.output:
         create_archive(args.output, version)
         print(f"Created and verified release package: {args.output}")
