@@ -69,7 +69,7 @@ export interface TransformBridge {
   subscribeTransform(listener: (state: TransformState) => void): () => void;
   transform(edit: TransformEdit): void;
 }
-export const chunkBoundsWidths = [1, 3, 4];
+export const chunkBoundsWidths = [1, 3, 5];
 export interface RenderValues {
   bounds: boolean; chunkBounds: boolean; chunkBoundsWidth: number; axis: number; mode: number; layer: number; fill: number; outline: number;
   correctionSeeThrough: boolean; missingSeeThrough: boolean;

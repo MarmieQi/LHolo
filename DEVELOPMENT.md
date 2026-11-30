@@ -332,7 +332,7 @@ LHolo/
 - `projection/mesh/ProjectionSectionBuilder.*` 统一生成原版方块、液体代理、方块实体占位和纠错覆盖
   的 CPU 几何；构建输入必须来自显式只读设置，Worker 使用 `UploadMode::Never`，同步回退保持 `Buffered`。
 - 文件整体边框由 `projection/runtime/ProjectionFramePipeline` 在开启时缓存，复用 `render/BoxWireframeMesh` 批量绘制，不进入分区 Worker。
-- 区块边界在 `ProjectionRenderFrame` 的投影激活判断前提交，自有 `BoundsWireframe` 实例与创建选区共用绘制实现。XZ 使用玩家所在的原版区块，Y 使用当前维度高度。白色 1×1 网格绘制在每个区块的四面竖直边界上，共享边界只生成一次。沿用整体结构边框的原版描边材质，按范围和高度缓存为一个网格，跨区块时平移网格。关闭开关时释放网格，现有世界退出与卸载处理统一清理世界线框。开关由 `ProjectionSession` 持有，经现有渲染设置通路持久化到 `rendering.chunkGrid.enabled`，默认关闭。范围保存在 `rendering.chunkGrid.widthInChunks`，可选 1、3、4 个区块边长。
+- 区块边界在 `ProjectionRenderFrame` 的投影激活判断前提交，自有 `BoundsWireframe` 实例与创建选区共用绘制实现。XZ 使用玩家所在的原版区块，Y 使用当前维度高度。白色 1×1 网格绘制在每个区块的四面竖直边界上，共享边界只生成一次。沿用整体结构边框的原版描边材质，按范围和高度缓存为一个网格，跨区块时平移网格。关闭开关时释放网格，现有世界退出与卸载处理统一清理世界线框。开关由 `ProjectionSession` 持有，经现有渲染设置通路持久化到 `rendering.chunkGrid.enabled`，默认关闭。范围保存在 `rendering.chunkGrid.widthInChunks`，可选 1、3、5 个区块边长。
 - `projection/core/ProjectionState.h` 只声明投影运行态及资源所有权；创建、替换、清理和跨世界校验由
   `ProjectionLifecycle`/`ProjectionRenderFrame` 统一执行，状态类型本身禁止暗藏线程启动或游戏 API 调用。
 - `projection/mesh/ProjectionMeshWorker.*` 只管理单线程 executor、任务异常边界、generation 失效和完成队列；

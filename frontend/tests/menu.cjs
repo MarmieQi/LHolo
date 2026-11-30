@@ -820,8 +820,8 @@ assert.equal(vibrantHint.parent.children.at(-1), vibrantHint, 'Vibrant Visuals h
 assert.equal(nodeText(selectTrigger(2)), '1 × 1');
 renderer.act(() => selectTrigger(2).props.onClick());
 assert.deepEqual(tree.root.findByProps({className: 'lholo-select-options'}).findAllByType('button').map(nodeText),
-  ['1 × 1', '3 × 3', '4 × 4']);
-click('4 × 4');
+  ['1 × 1', '3 × 3', '5 × 5']);
+click('5 × 5');
 renderer.act(() => selectTrigger(0).props.onClick());
 assert.deepEqual(tree.root.findByProps({className: 'lholo-select-options'}).findAllByType('button').map(nodeText),
   [labels['combo.layerAxisY'], labels['combo.layerAxisX'], labels['combo.layerAxisMaterial']]);
@@ -871,7 +871,7 @@ ackRender(); ackRender();
 assert.equal(renderState.values.axis, 2);
 assert.equal(renderState.values.bounds, false);
 assert.equal(renderState.values.chunkBounds, true);
-assert.equal(renderState.values.chunkBoundsWidth, 4);
+assert.equal(renderState.values.chunkBoundsWidth, 5);
 assert.equal(renderState.values.correctionSeeThrough, true);
 assert.equal(renderState.values.missingSeeThrough, true);
 const beforeNativeRender = renderRequests().length;

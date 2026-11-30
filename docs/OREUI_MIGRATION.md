@@ -102,7 +102,7 @@ lholo.transform.intent 接收 {id, context, field, expected, value}；lholo:tran
 
 - 视觉参数仍在 projection；分层轴、范围、当前索引和 Y/X/材料最大索引由 StructureSession 拥有。LayerSettings 是无 UI/协议依赖的纯数据；会话锁内检查上下文和原分层元组后更新，换轴按真实范围钳制。
 - lholo.render.intent 接收 {id,context,axis,changes:[{field,expected,value}]}，lholo:render 下发 {values,maximum:[Y,X,材料],context,ack,accepted}。field 为 bounds/chunkBounds/chunkBoundsWidth/axis/mode/layer/fill/outline/correctionSeeThrough/missingSeeThrough；布尔和整数严格区分，百分比 0～100，轴 0～2、范围 0～3、层为非负 int32，id/context 为 JS 安全整数。拒绝重复字段、空批次、超范围、错误类型和超过 4096 字节的 payload。
-- 「辅助线」分组中的「显示区块边界」使用独立布尔字段 `chunkBounds`，从原生快照回显。控制帧应用后沿用全局偏好保存，写入 `rendering.chunkGrid.enabled`。区块显示范围使用整数协议字段 `chunkBoundsWidth`，允许 1、3、4，写入 `rendering.chunkGrid.widthInChunks`。
+- 「辅助线」分组中的「显示区块边界」使用独立布尔字段 `chunkBounds`，从原生快照回显。控制帧应用后沿用全局偏好保存，写入 `rendering.chunkGrid.enabled`。区块显示范围使用整数协议字段 `chunkBoundsWidth`，允许 1、3、5，写入 `rendering.chunkGrid.widthInChunks`。
 - 只提交有改动的字段，整批原值校验通过后才执行，避免整页模型覆盖其它参数。样式恢复为同一批次中的填充 15%、描边 100%；不改变其它开关和分层。分层相关编辑额外验证原轴，防止 Y 层输入落到 X 或材料轴。
 - 前端保留未完成输入与待应答编辑，连续编辑合并，较早应答不覆盖新输入。原生旧菜单/快捷键更新回显；context 变化或字段冲突回到原生状态；重开菜单恢复真实设置。材料页面编号一基，原生索引零基，转换只在前端编辑边界。浏览器 preview 仅模拟相同协议。
 - 关闭菜单取消未执行请求，退出世界或开始/完成新加载使旧 context 失效。无结构范围为 0；视觉设置仍可编辑，符合旧 UI。

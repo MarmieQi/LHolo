@@ -106,13 +106,13 @@ int runRenderSettingsTests() {
     state = getRenderSettingsState();
     nlohmann::json chunkEdit{{"id", edit.id + 1}, {"context", state.context}, {"axis", 0},
         {"changes", {{{"field", "chunkBounds"}, {"expected", false}, {"value", true}},
-                     {{"field", "chunkBoundsWidth"}, {"expected", 1}, {"value", 4}}}}};
+                     {{"field", "chunkBoundsWidth"}, {"expected", 1}, {"value", 5}}}}};
     auto invalidWidth = chunkEdit;
     invalidWidth["changes"][1]["value"] = 2;
     check(!oreui::parseRenderSettingsIntent(invalidWidth.dump()), "unsupported chunk range rejected");
     auto const chunkIntent = oreui::parseRenderSettingsIntent(chunkEdit.dump());
     check(chunkIntent && submitRenderSettingsEdit(*chunkIntent) && processRenderSettingsEdits()
-        && getRenderSettingsState().values.chunkBounds && getRenderSettingsState().values.chunkBoundsWidth == 4,
+        && getRenderSettingsState().values.chunkBounds && getRenderSettingsState().values.chunkBoundsWidth == 5,
         "chunk boundaries and range persist without an active structure");
     std::printf("RenderSettingsTests: %d failures\n", failures);
     return failures;

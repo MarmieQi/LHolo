@@ -43,7 +43,7 @@ int runOverlayRenderingTests() {
         for (auto count : axisEdges) check(count == 4);
     }
 
-    for (int chunks : {1, 3, 4}) {
+    for (int chunks : {1, 3, 5}) {
         int const side = chunks * 16;
         auto const vertices = boundaryGridVertices(side, 2, side, 16);
         std::set<std::pair<Point, Point>> edges;

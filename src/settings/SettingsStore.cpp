@@ -252,7 +252,7 @@ void readCurrent(Json const& data, Settings& out) {
     out.chunkBoundsEnabled = chunkGrid.value("enabled", out.chunkBoundsEnabled);
     if (chunkGrid.contains("widthInChunks")) {
         auto const& width = chunkGrid.at("widthInChunks");
-        if (!width.is_number_integer() || width < 1 || width > 4 || !isChunkBoundsWidth(width.get<int>()))
+        if (!width.is_number_integer() || width < 1 || width > 5 || !isChunkBoundsWidth(width.get<int>()))
             throw std::invalid_argument("Invalid rendering.chunkGrid.widthInChunks");
         out.chunkBoundsWidth = width.get<int>();
     }

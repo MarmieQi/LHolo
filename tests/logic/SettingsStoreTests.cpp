@@ -54,7 +54,7 @@ int runSettingsStoreTests() {
     custom.uiScalePercent = 140;
     custom.correctionFillOpacity = 0.3f; custom.correctionOutlineOpacity = 0.7f;
     custom.chunkBoundsEnabled = true;
-    custom.chunkBoundsWidth = 4;
+    custom.chunkBoundsWidth = 5;
     custom.structureBoundsEnabled = false; custom.correctionSeeThrough = true; custom.missingSeeThrough = true;
     custom.materialHudEnabled = true; custom.materialHudStackConversion = true; custom.materialHudMaxItems = 23;
     custom.materialHudPosition = 2; custom.hudPosition = 0;

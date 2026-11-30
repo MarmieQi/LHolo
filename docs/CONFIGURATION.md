@@ -8,7 +8,7 @@
 | `interface.language` | 默认 `"auto"` 跟随 Minecraft。游戏语言缺少对应翻译时显示英语，配置仍为 `"auto"`。填 `"zh_CN"`、`"en_US"` 等语言代码可手动指定。 |
 | `rendering` | 结构边框、区块边界、纠错填充/描边、穿透显示 |
 | `rendering.chunkGrid.enabled` | 布尔值，默认 `false`。开启后以白色 1×1 网格显示区块边界，无需加载投影。缺少 `chunkGrid` 时默认关闭、单区块，格式版本仍为 13。 |
-| `rendering.chunkGrid.widthInChunks` | 区块范围边长，允许 `1`、`3`、`4`，分别显示 1、9、16 个区块。旧配置缺省时为 `1`。3×3 以玩家区块为中心，4×4 在 X/Z 各向负方向延伸 1 个区块、向正方向延伸 2 个区块。 |
+| `rendering.chunkGrid.widthInChunks` | 区块范围边长，允许 `1`、`3`、`5`，分别显示 1、9、25 个区块。旧配置缺省时为 `1`。以玩家所在区块为中心。 |
 | `hud.projection` | 普通投影 HUD 开关、内容与外观 |
 | `hud.materials` | 材料 HUD 开关、堆叠换算、每页项数与外观 |
 | `input` | Alt+滚轮开关和快捷键 |
