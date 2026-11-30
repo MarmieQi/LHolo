@@ -1,0 +1,16 @@
+name: 功能建议 / Feature request
+description: 建议新增功能或改进现有操作 / Suggest a feature or improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 功能建议 / Suggested feature
+      description: 希望 LHolo 增加或改进什么？ / What would you like LHolo to add or improve?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 适用环境 / Relevant environment
+      description: 和特定平台或 MC 版本有关时再填写。 / Add the platform or Minecraft version if relevant.

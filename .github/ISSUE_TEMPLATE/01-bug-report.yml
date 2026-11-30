@@ -1,0 +1,37 @@
+name: 故障报告 / Bug report
+description: 报告崩溃、渲染异常或其他功能问题 / Report crashes or unexpected behavior
+labels: [bug]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 平台 / Platform
+      options:
+        - Android
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: MC 游戏版本 / Minecraft version
+      placeholder: "1.26.60.05"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述 / Problem description
+      description: 你做了什么？发生了什么？预期是什么？ / What did you do, what happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: lholo-version
+    attributes:
+      label: LHolo 版本 / LHolo version
+      placeholder: "v26.60.4"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充材料 / Supporting material
+      description: 可附复现步骤、截图、日志或结构文件。 / Add steps to reproduce, screenshots, logs, or a structure file if helpful.
