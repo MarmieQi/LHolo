@@ -2,6 +2,8 @@ import type {CaptureState, ProjectionState, MaterialsState, MaterialItem, MenuLa
 import type {TaskState} from '../src/platform/taskBridge';
 import {createPreviewSettings} from './settings';
 import {createPreviewTasks} from './tasks';
+import {createPreviewMapArt} from './mapArt';
+import type {MapArtAction} from '../src/platform/mapArtBridge';
 import type {SettingsIntent} from '../src/platform/settingsBridge';
 
 // Development-only native-boundary simulation. Never included by src/index.tsx.
@@ -50,6 +52,7 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
   };
   let previewStatus = {ack:0,accepted:false,error:''};
   const settings = createPreviewSettings(emit,publish);
+  const mapArt = createPreviewMapArt(state => emit('lholo:map-art', state), notice);
   const tasks = createPreviewTasks((name,value) => {
     const state=value as TaskState;
     projection={worldAvailable:state.worldAvailable,loading:state.loading,hasProjection:!!state.activeTaskId};
@@ -68,6 +71,9 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
     off(name,callback) {listeners.get(name)?.delete(callback);},
     trigger(name,...args) {
       if(name==='facet:discard')return;
+      if (name === 'facet:request' && args[0] === 'lholo.map-art.intent') {
+        mapArt.request((args[2] as {request: MapArtAction}).request); return;
+      }
       if (name === 'facet:request' && args[0] === 'lholo.preview.intent') {
         const request = JSON.parse((args[2] as {request:string}).request);
         previewStatus = {ack:request.id,accepted:false,error:'结构预览使用游戏原生场景，请在游戏内验证。'};

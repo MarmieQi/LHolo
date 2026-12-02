@@ -19,26 +19,18 @@ bool exportMcstructure(StructureTemplate const& structure, std::filesystem::path
     return StructureManager::exportStructure(structure, Core::Path{output});
 }
 
-bool exportCustomMcstructure(CustomStructure const& draft, std::filesystem::path const& output) try {
-    auto const volume = customStructureVolume(draft.size);
-    if (!volume) return false;
-    auto air = Block::tryGetFromRegistry(HashedString{"minecraft:air"});
-    if (!air) return false;
-
+bool exportIndexedMcstructure(
+    std::array<int, 3> const& size, std::span<std::string const> blockIds, std::vector<int> indices,
+    std::filesystem::path const& output
+) try {
+    auto const volume = customStructureVolume(size);
+    if (!volume || static_cast<std::size_t>(*volume) != indices.size()) return false;
     ListTag blocks;
-    blocks.add(std::make_unique<CompoundTag>(air->mSerializationId.get()));
-    std::unordered_map<std::string, int> paletteIndices;
-    for (auto const& layer : draft.layers) {
-        auto const& id = layer.block;
-        if (paletteIndices.try_emplace(id, static_cast<int>(blocks.size())).second) {
-            auto block = Block::tryGetFromRegistry(HashedString{id});
-            if (!block || block->getTypeName() != id) return false;
-            blocks.add(std::make_unique<CompoundTag>(block->mSerializationId.get()));
-        }
+    for (auto const& id : blockIds) {
+        auto block = Block::tryGetFromRegistry(HashedString{id});
+        if (!block || block->getTypeName() != id) return false;
+        blocks.add(std::make_unique<CompoundTag>(block->mSerializationId.get()));
     }
-    std::vector<int> indices(*volume, 0);
-    for (auto const& layer : draft.layers)
-        fillCustomLayers(indices, draft.size, layer, paletteIndices.at(layer.block));
     ListTag layers;
     layers.add(std::make_unique<IntArrayTag>(std::move(indices)));
     CompoundTag palette;
@@ -52,7 +44,7 @@ bool exportCustomMcstructure(CustomStructure const& draft, std::filesystem::path
     structure["palette"] = std::move(palettes);
 
     ListTag dimensions, origin;
-    for (int extent : draft.size) {
+    for (int extent : size) {
         dimensions.add(std::make_unique<IntTag>(extent));
         origin.add(std::make_unique<IntTag>(0));
     }
@@ -67,6 +59,23 @@ bool exportCustomMcstructure(CustomStructure const& draft, std::filesystem::path
     file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
     file.close();
     return static_cast<bool>(file);
+} catch (std::exception const&) {
+    return false;
+}
+
+bool exportCustomMcstructure(CustomStructure const& draft, std::filesystem::path const& output) try {
+    auto const volume = customStructureVolume(draft.size);
+    if (!volume) return false;
+    std::vector<std::string> blocks{"minecraft:air"};
+    std::unordered_map<std::string, int> paletteIndices;
+    for (auto const& layer : draft.layers)
+        if (paletteIndices.try_emplace(layer.block, static_cast<int>(blocks.size())).second)
+            blocks.push_back(layer.block);
+
+    std::vector<int> indices(*volume, 0);
+    for (auto const& layer : draft.layers)
+        fillCustomLayers(indices, draft.size, layer, paletteIndices.at(layer.block));
+    return exportIndexedMcstructure(draft.size, blocks, std::move(indices), output);
 } catch (std::exception const&) {
     return false;
 }

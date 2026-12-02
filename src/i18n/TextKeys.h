@@ -149,6 +149,25 @@
     LHOLO_TEXT_KEY("section.captureSource", SectionCaptureSource, "")                                    \
     LHOLO_TEXT_KEY("capture.tabWorld", CaptureTabWorld, "")                                              \
     LHOLO_TEXT_KEY("capture.tabCustom", CaptureTabCustom, "")                                            \
+    LHOLO_TEXT_KEY("mapArt.tab", MapArtTab, "")            \
+    LHOLO_TEXT_KEY("mapArt.mode2d", MapArtMode2d, "")      \
+    LHOLO_TEXT_KEY("mapArt.mode3d", MapArtMode3d, "")      \
+    LHOLO_TEXT_KEY("mapArt.emptyImage", MapArtEmptyImage, "") \
+    LHOLO_TEXT_KEY("mapArt.palette", MapArtPalette, "")   \
+    LHOLO_TEXT_KEY("mapArt.showPalette", MapArtShowPalette, "")           \
+    LHOLO_TEXT_KEY("mapArt.hidePalette", MapArtHidePalette, "")           \
+    LHOLO_TEXT_KEY("mapArt.noColors", MapArtNoColors, "")            \
+    LHOLO_TEXT_KEY("mapArt.open", MapArtOpen, "")            \
+    LHOLO_TEXT_KEY("mapArt.export", MapArtExport, "")            \
+    LHOLO_TEXT_KEY("mapArt.cropTitle", MapArtCropTitle, "")           \
+    LHOLO_TEXT_KEY("mapArt.useCrop", MapArtUseCrop, "")           \
+    LHOLO_TEXT_KEY("mapArt.source", MapArtSource, "")           \
+    LHOLO_TEXT_KEY("mapArt.cropHelp", MapArtCropHelp, "")           \
+    LHOLO_TEXT_KEY("mapArt.writeFailed", MapArtWriteFailed, "")            \
+    LHOLO_TEXT_KEY("mapArt.dialogFailed", MapArtDialogFailed, "")            \
+    LHOLO_TEXT_KEY("mapArt.processing", MapArtProcessing, "")            \
+    LHOLO_TEXT_KEY("mapArt.imageFailed", MapArtImageFailed, "")            \
+    LHOLO_TEXT_KEY("mapArt.saved", MapArtSaved, "")            \
     LHOLO_TEXT_KEY("capture.layerFill", CaptureLayerFill, "") \
     LHOLO_TEXT_KEY("capture.unfilledLayersAir", CaptureUnfilledLayersAir, "") \
     LHOLO_TEXT_KEY("capture.layer", CaptureLayer, "") \

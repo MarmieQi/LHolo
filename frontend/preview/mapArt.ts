@@ -1,0 +1,53 @@
+import type { MapArtAction, MapArtState } from '../src/platform/mapArtBridge';
+
+function sampleSource() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  const polygon = (color: string, points: number[][]) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.fill();
+  };
+  ctx.fillStyle = '#54738e';
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.fillStyle = '#29484d';
+  ctx.fillRect(0, 192, 128, 64);
+  ctx.translate(0, 64);
+  ctx.fillStyle = '#dfae74';
+  ctx.fillRect(80, 21, 20, 20);
+  polygon('#6c7680', [[0,78], [28,50], [37,58], [64,36], [102,74], [127,57], [128,92], [0,92]]);
+  polygon('#d1c6ae', [[44,55], [64,36], [85,57], [69,51], [63,55], [56,51]]);
+  polygon('#43565c', [[0,81], [25,66], [62,84], [90,72], [128,86], [128,106], [0,106]]);
+  polygon('#29484d', [[0,100], [35,95], [56,101], [83,93], [128,97], [128,128], [0,128]]);
+  polygon('#729494', [[80,100], [99,103], [93,108], [65,114], [100,120], [108,128], [76,128], [52,118], [56,112], [85,105]]);
+  return canvas;
+}
+
+export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
+  let state: MapArtState = {busy: false, palette: [
+    {rgb: 0x1a1a1a, block: 'minecraft:black_concrete'},
+    {rgb: 0x43565c, block: 'minecraft:gray_terracotta'},
+    {rgb: 0x54738e, block: 'minecraft:light_blue_terracotta'},
+    {rgb: 0x729494, block: 'minecraft:cyan_terracotta'},
+    {rgb: 0x9b3631, block: 'minecraft:red_concrete'},
+    {rgb: 0xd1c6ae, block: 'minecraft:white_terracotta'},
+    {rgb: 0xdfae74, block: 'minecraft:yellow_terracotta'},
+  ], status: '', imageName: '', source: null};
+  const image = sampleSource();
+
+  return {
+    request(action: MapArtAction) {
+      if (action === 'open') state = {...state, source: {
+        url: image.toDataURL('image/png'), width: image.width, height: image.height, imageName: 'mountains.png',
+      }};
+      if (action.startsWith('crop:') && state.source)
+        state = {...state, imageName: state.source.imageName, source: null};
+      if (action === 'cancelCrop') state = {...state, source: null};
+      if (action === 'export') notice('开发预览：已模拟导出，未生成结构文件。');
+      queueMicrotask(() => publish(state));
+    },
+  };
+}

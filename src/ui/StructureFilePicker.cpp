@@ -35,7 +35,13 @@ bool StructureFilePicker::start(std::filesystem::path current) {
                     std::transform(extension.begin(), extension.end(), extension.begin(), [](wchar_t c) {
                         return c >= L'A' && c <= L'Z' ? static_cast<wchar_t>(c + L'a' - L'A') : c;
                     });
-                    if (extension != L".mcstructure" && (mTypes != StructureFileTypes::Projection || extension != L".litematic")) {
+                    bool valid{};
+                    switch (mTypes) {
+                    case StructureFileTypes::Projection: valid = extension == L".mcstructure" || extension == L".litematic"; break;
+                    case StructureFileTypes::Mcstructure: valid = extension == L".mcstructure"; break;
+                    case StructureFileTypes::MapArtImage: valid = extension == L".png" || extension == L".jpg" || extension == L".jpeg"; break;
+                    }
+                    if (!valid) {
                         result = {std::nullopt, ERROR_INVALID_DATA};
                     }
                 }

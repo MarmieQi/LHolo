@@ -21,6 +21,7 @@
 #include "input/ProjectionInputGuard.h"
 #include "input/MenuOpenRequest.h"
 #include "oreui/OreUiBridge.h"
+#include "oreui/MapArtBindings.h"
 #include "oreui/OreUiScreen.h"
 #include "oreui/OreUiActionHint.h"
 #include "input/WindowHotkeys.h"
@@ -76,6 +77,7 @@ void AppKernel::processControlFrame() {
     processStructureWriteActions();
     processStructurePreviewActions();
     bool const worldAvailable = client && client->$getClientInstanceState() == ClientInstanceState::Playing && client->getLocalPlayer();
+    oreui::processMapArtActions();
     if (consumeHudLayoutEditRequest() && worldAvailable) {
         oreui::requestMenuClose();
         ui::hud::requestHudEditorScene();

@@ -8,7 +8,7 @@
 
 namespace lholo::ui {
 
-enum class StructureFileTypes { Projection, Mcstructure };
+enum class StructureFileTypes { Projection, Mcstructure, MapArtImage };
 
 // Owns one asynchronous system file picker.
 class StructureFilePicker {

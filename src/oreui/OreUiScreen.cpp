@@ -2,6 +2,7 @@
 #include "ui/hud/editor/HudEditor.h"
 #include "oreui/OreUiMenuResources.h"
 #include "input/HotkeyCapture.h"
+#include "oreui/MapArtBindings.h"
 #include "oreui/MenuContextPolicy.h"
 
 #include "oreui/OreUiBridge.h"
@@ -153,9 +154,7 @@ LL_TYPE_INSTANCE_HOOK(MenuEscapeDown, ll::memory::HookPriority::Highest,
     if (key == 27 && active.load() && menuOnTop.load()) {
         if (input::hotkeyCaptureActive()) { escapeHeld = true; input::captureHotkeyKey(27, 0); return; }
         // Claim the whole key pair, including auto-repeat after scheduling pop.
-        if (!escapeHeld.exchange(true)) {
-            requestMenuClose();
-        }
+        if (!escapeHeld.exchange(true) && !cancelMapArtCropOnEscape()) requestMenuClose();
         return;
     }
     if (key == 27 && escapeHeld.load()) return;

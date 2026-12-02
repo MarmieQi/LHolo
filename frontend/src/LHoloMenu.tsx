@@ -16,6 +16,8 @@ import { MaterialListModal } from './pages/MaterialListModal';
 import type { MaterialsControls } from './application/useMaterials';
 import { WriteWorldPage } from './pages/WriteWorldPage';
 import type {StructureWriteControls} from './application/useStructureWrite';
+import { useMapArt } from './application/useMapArt';
+import { MapArtCropModal } from './pages/create/MapArtCropModal';
 import { CreateStructurePage } from './pages/CreateStructurePage';
 import type { CaptureControls } from './application/useCapture';
 import { TasksPage } from './pages/TasksPage';
@@ -62,11 +64,14 @@ export function LHoloMenu({
   const entryToPage = (entry: MenuEntry): MenuPage =>
     entry === 'createWorld' || entry === 'createCustom' ? 'createStructure' : entry;
   const [page, setPage] = useState<MenuPage>(entryToPage(entryPage));
+  const mapArt = useMapArt(page === 'createStructure');
+  const cropSource = page === 'createStructure' ? mapArt.state?.source : null;
   const activeTask = tasks.tasks.find(t => t.id === tasks.state?.activeTaskId);
   const activeFile = activeTask?.layers.find(f => f.id === activeTask.selectedFileId);
   const taskBusy = !!tasks.state?.loading;
   useEffect(() => setPage(entryToPage(entryPage)), [entryPage]);
   const selectPage = (next: MenuPage) => {
+    if (cropSource) return;
     materialsState.closeModal();
     experimental.closeModal();
     if (page === 'hotkeys' && next !== 'hotkeys') hotkeys.cancelCapture();
@@ -93,6 +98,7 @@ export function LHoloMenu({
             <CreateStructurePage
               labels={labels}
               capture={capture}
+              mapArt={mapArt}
               preview={preview}
               initialTab={entryPage === 'createCustom' ? 'custom' : 'world'}
             />
@@ -125,5 +131,7 @@ export function LHoloMenu({
       materialsState={materialsState}
     />
     <ExperimentalInfoModal labels={labels} experimental={experimental} />
+    {cropSource && <MapArtCropModal key={cropSource.url} labels={labels} source={cropSource}
+      busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
   </div>;
 }

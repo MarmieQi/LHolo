@@ -523,6 +523,9 @@ Java→Bedrock 映射不再手工散落维护。`GeneratedChunkerMappings.inc` �
 
 ### 4.5 客户端创建与导出
 
+2D 地图画首次打开时由 `structure/mapart/2d/FlatMapPalette` 扫描原版方块注册表，选取可见、不下落的全不透明默认方块。读取方块类型定义的地图底色，跳过需要位置着色的材料。此路径覆盖固定底色的默认状态，个别方块的原版状态专属取色仍须用实际地图比对。等高 RGB 使用 `26.60` 原版采样例程中的 `220/255` 系数和截断方式。同色优先使用混凝土、羊毛和陶瓦。在线生成过程只访问方块数据，无需玩家、存档或固定 RVA。地图实机验收仍须比较导出结构的实际地图像素与色表。页面接入见 [OreUI 创建结构](docs/OREUI_MIGRATION.md#创建结构行为)。
+
+
 原生 IntentFacet 必须在构造时建立 EnableNonOwnerReferences::mControlBlock；SDK 生成头文件未提供初始化构造，不能直接依赖默认空指针。销毁、discard 和 init 失败都会经过游戏基类析构。回归测试同时覆盖原生对象生命周期与前端协议；具体转储依据见 OreUI 迁移说明。
 
 OreUI 创建页使用 application/useCapture → bridge → CaptureProtocol/CaptureBindings → capture/CaptureActions。坐标文本暂存在前端，有效坐标和实体选项自动同步原生选区，不增加“应用选区”按钮；取玩家位置和捕获在现有应用控制帧执行。另存为使用独立 STA 的现代 IFileSaveDialog，关闭页面取消选择；提交前校验 revision，防止旧保存结果用于已变化的世界或选区。旧 ImGui 创建页已删除，捕获业务 API 保留。

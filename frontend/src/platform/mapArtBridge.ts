@@ -1,0 +1,37 @@
+import './bridge';
+
+export type MapArtAction = 'refresh' | 'open' | 'export' | 'cancelCrop' | `crop:${number}:${number}:${number}`;
+
+interface MapArtColor {
+  rgb: number;
+  block: string;
+}
+
+export interface MapArtSource {
+  url: string;
+  width: number;
+  height: number;
+  imageName: string;
+}
+
+export interface MapArtState {
+  busy: boolean;
+  palette: readonly MapArtColor[];
+  status: string;
+  imageName: string;
+  source: MapArtSource | null;
+}
+
+const facet = 'lholo.map-art.intent';
+
+export const mapArtBridge = {
+  subscribe(listener: (state: MapArtState) => void) {
+    const receive = (payload: string) => listener(JSON.parse(payload) as MapArtState);
+    window.engine.on('lholo:map-art', receive);
+    return () => window.engine.off('lholo:map-art', receive);
+  },
+  submit(request: MapArtAction) {
+    window.engine.trigger('facet:discard', facet);
+    window.engine.trigger('facet:request', facet, facet, {request});
+  },
+};

@@ -12,6 +12,8 @@ const events = [];
 const errors = [];
 const dropdownListeners = new Set();
 const docListenersByType = new Map();
+const frameCallbacks = new Map();
+let nextFrameId = 0;
 const context = {
   console: { ...console, error: (...args) => errors.push(args) },
   document: {
@@ -32,6 +34,14 @@ const context = {
   // Gameface compatibility: no host-provided BigInt implementation.
   BigInt: undefined,
   window: {
+    addEventListener() {},
+    removeEventListener() {},
+    requestAnimationFrame(callback) {
+      const id = ++nextFrameId;
+      frameCallbacks.set(id, callback);
+      return id;
+    },
+    cancelAnimationFrame(id) { frameCallbacks.delete(id); },
     __LHoloOreUiRuntime: {
       React, Facet: {}, Shell: ({ component }) => React.createElement(component),
       Interactive: ({ onClick, className, disabled, children }) => React.createElement('button', { onClick, className, disabled }, children),
@@ -40,7 +50,7 @@ const context = {
       ItemIcon: props => React.createElement('native-item-icon', props),
     },
     engine: {
-      on(name, fn) { assert(['lholo:menu-entry', 'lholo:menu-labels', 'lholo:projection', 'lholo:materials', 'lholo:capture', 'lholo:capture-blocks', 'lholo:transform', 'lholo:render', 'lholo:settings', 'lholo:tasks', 'lholo:preview', 'lholo:preview-custom-draft', 'lholo:write'].includes(name)); listeners.add({ name, fn }); },
+      on(name, fn) { assert(['lholo:menu-entry', 'lholo:menu-labels', 'lholo:projection', 'lholo:materials', 'lholo:capture', 'lholo:capture-blocks', 'lholo:transform', 'lholo:render', 'lholo:settings', 'lholo:tasks', 'lholo:preview', 'lholo:preview-custom-draft', 'lholo:write', 'lholo:map-art'].includes(name)); listeners.add({ name, fn }); },
       off(name, fn) { for (const item of listeners) if (item.name === name && item.fn === fn) listeners.delete(item); },
       trigger(...args) { events.push(args); },
     },
@@ -55,7 +65,17 @@ const labels = JSON.parse(fs.readFileSync('../src/i18n/lang/zh_CN.json', 'utf8')
 delete labels._meta;
 let tree;
 const inputMocks = new Map();
+const cropMouse = new Map();
+let cropStageBounds = {width: 512, height: 256};
 const createNodeMock = element => {
+  if (element.props.className === 'lholo-map-art-crop-stage') return {
+    getBoundingClientRect() { return cropStageBounds; },
+  };
+  if (element.props.className === 'lholo-map-art-source') return {
+    addEventListener(name, callback) { cropMouse.set(name, callback); },
+    removeEventListener(name) { cropMouse.delete(name); },
+    getBoundingClientRect() { return {left: 0, top: 0, width: 128, height: 256}; },
+  };
   if (element.type !== 'input') return null;
   const label = element.props['data-narrate'];
   if (!inputMocks.has(label)) inputMocks.set(label, {
@@ -591,7 +611,92 @@ captureState({revision: 8, ack: 8, draft: {
   second: {x: 2147483647, y: 2147483647, z: 2147483647}, includeEntities: false,
 }});
 assert(JSON.stringify(tree.toJSON()).includes('79228162514264337593543950336'), 'Large volume remains exact without BigInt');
+click(labels['mapArt.tab']);
+const mapArtFacet = 'lholo.map-art.intent';
+const mapArtIntent = () => events.filter(args => args[0] === 'facet:request' && args[1] === mapArtFacet).at(-1)?.[3].request;
+const mapArtState = (changes = {}) => receive(JSON.stringify({
+  busy: false, palette: [{rgb: 0x0a2bc0, block: 'minecraft:blue_concrete'}], source: null, imageName: '', status: '', ...changes,
+}), 'lholo:map-art');
+assert.equal(mapArtIntent(), 'refresh');
+mapArtState();
+assert(nodeText(tree.root).includes(labels['mapArt.emptyImage']));
+click(labels['mapArt.mode2d']);
+assert.equal(buttonByLabel(labels['mapArt.mode3d']).props.disabled, true);
+click(labels['mapArt.mode3d']);
+assert(buttonByLabel(labels['mapArt.mode3d']).props.disabled);
+assert.equal(mapArtIntent(), 'refresh');
+click(labels['mapArt.mode2d']);
+assert.equal(buttonByLabel(labels['mapArt.open']).props.disabled, false);
+assert.equal(buttonByLabel(labels['mapArt.export']).props.disabled, true);
+mapArtState({palette: [], status: 'mapArt.noColors'});
+assert.equal(buttonByLabel(labels['mapArt.open']).props.disabled, true);
+mapArtState();
+click(labels['mapArt.showPalette'].replace('%s', '1'));
+assert(tree.root.findAllByType('div').some(node => nodeText(node) === '#0A2BC0'));
+assert(tree.root.findAllByType('div').some(node => nodeText(node) === 'minecraft:blue_concrete'));
+click(labels['mapArt.hidePalette']);
+click(labels['mapArt.open']);
+assert.equal(mapArtIntent(), 'open');
+const mapArtSource = {url: 'ui://./hbui/lholo-map-art-source-1.png', width: 1000, height: 2000, imageName: 'color.png'};
+mapArtState({source: mapArtSource});
+assert.equal(buttonByLabel(labels['mapArt.open']).props.disabled, true);
+assert.equal(buttonByLabel(labels['mapArt.export']).props.disabled, true);
+assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-crop-modal'}).props.role, 'dialog');
+assert.equal(tree.root.findByType('img').props.src, mapArtSource.url);
+const cropTop = () => tree.root.findByProps({className: 'lholo-map-art-crop-frame'}).props.style.top;
+assert.equal(cropTop(), '64px');
+renderer.act(() => cropMouse.get('mousedown')({button: 0, clientX: 64, clientY: 128, preventDefault() {}}));
+assert.equal(buttonByLabel(labels['mapArt.useCrop']).props.disabled, true);
+dispatchDocEvent('mousemove', {clientX: 64, clientY: 64});
+assert.equal(cropTop(), '0px');
+dispatchDocEvent('mouseup', {clientX: 64, clientY: 64});
+assert.equal(mapArtIntent(), 'open', 'Dragging only updates the local selection');
+assert.equal(cropTop(), '0px');
+renderer.act(() => cropMouse.get('mousedown')({button: 0, clientX: 126, clientY: 126, preventDefault() {}}));
+dispatchDocEvent('mousemove', {clientX: 62, clientY: 62});
+dispatchDocEvent('mouseup', {clientX: 62, clientY: 62});
+assert.equal(tree.root.findByProps({className: 'lholo-map-art-crop-frame'}).props.style.width, '64px');
+click(labels['mapArt.useCrop']);
+assert.equal(mapArtIntent(), 'crop:0:0:500');
+mapArtState({imageName: 'color.png'});
+assert.equal(tree.root.findAllByType('img').length, 0);
+assert(nodeText(tree.root).includes('color.png'));
+click(labels['mapArt.export']);
+assert.equal(mapArtIntent(), 'export');
+mapArtState({imageName: 'color.png', source: {...mapArtSource, imageName: 'other.png'}});
+click(labels['button.cancel']);
+assert.equal(mapArtIntent(), 'cancelCrop');
+mapArtState({imageName: 'color.png'});
+assert.equal(buttonByLabel(labels['mapArt.export']).props.disabled, false);
+const photoSource = {url: 'ui://./hbui/lholo-map-art-source-2.png', width: 3072, height: 4096, imageName: 'photo.jpg'};
+cropStageBounds = {width: 0, height: 0};
+mapArtState({source: photoSource});
+assert(buttonByLabel(labels['mapArt.useCrop']).props.disabled);
+assert.equal(tree.root.findAllByType('img').length, 0);
+const advanceFrame = () => renderer.act(() => {
+  const callbacks = [...frameCallbacks.values()];
+  frameCallbacks.clear();
+  for (const callback of callbacks) callback();
+});
+advanceFrame();
+assert.equal(frameCallbacks.size, 1, 'Keep waiting while the crop canvas has no layout');
+cropStageBounds = {width: 512, height: 256};
+advanceFrame();
+assert.equal(frameCallbacks.size, 0);
+assert.equal(tree.root.findByType('img').props.src, photoSource.url);
+assert.equal(cropTop(), '32px');
+assert.equal(buttonByLabel(labels['mapArt.useCrop']).props.disabled, false);
+click(labels['mapArt.useCrop']);
+assert.equal(mapArtIntent(), 'crop:0:512:3072');
+mapArtState({imageName: 'photo.jpg'});
+cropStageBounds = {width: 0, height: 0};
+mapArtState({source: {...photoSource, url: 'ui://./hbui/lholo-map-art-source-3.png'}});
+assert.equal(frameCallbacks.size, 1);
+click(labels['button.cancel']);
+mapArtState({imageName: 'photo.jpg'});
+assert.equal(frameCallbacks.size, 0, 'Closing the crop dialog cancels the layout measurement');
 click(labels['capture.tabCustom']);
+assert.equal([...listeners].filter(listener => listener.name === 'lholo:map-art').length, 1);
 captureState({revision: 9, ack: 8, worldAvailable: false});
 editCoordinate(0, '32');
 editCoordinate(1, '16');

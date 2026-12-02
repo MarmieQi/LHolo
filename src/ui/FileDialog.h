@@ -16,6 +16,10 @@ StructureFileDialogResult selectStructureFile(
     std::filesystem::path const& current, std::stop_token stop = {}
 );
 
+StructureFileDialogResult selectMapArtImage(
+    std::filesystem::path const& current, std::stop_token stop = {}
+);
+
 StructureFileDialogResult selectMcstructureOutput(
     std::filesystem::path const& current, std::stop_token stop = {}
 );

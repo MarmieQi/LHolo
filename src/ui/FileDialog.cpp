@@ -89,7 +89,7 @@ std::wstring utf8ToWide(std::string_view text) {
 
 } // namespace
 
-static StructureFileDialogResult selectFile(std::filesystem::path const& current, std::stop_token stop, bool save) {
+static StructureFileDialogResult selectFile(std::filesystem::path const& current, std::stop_token stop, bool save, bool image = false) {
     if (stop.stop_requested()) return {};
     DialogApartment apartment;
     if (FAILED(apartment.result)) return {std::nullopt, static_cast<unsigned long>(apartment.result)};
@@ -118,9 +118,11 @@ static StructureFileDialogResult selectFile(std::filesystem::path const& current
         {names[3].c_str(), L"*.*"}
     };
     COMDLG_FILTERSPEC const saveFilter{names[1].c_str(), L"*.mcstructure"};
-    result = dialog->SetFileTypes(save ? 1 : static_cast<UINT>(std::size(filters)), save ? &saveFilter : filters);
+    COMDLG_FILTERSPEC const imageFilter{L"PNG / JPEG", L"*.png;*.jpg;*.jpeg"};
+    result = dialog->SetFileTypes(save || image ? 1 : static_cast<UINT>(std::size(filters)),
+        save ? &saveFilter : image ? &imageFilter : filters);
     if (SUCCEEDED(result)) result = dialog->SetFileTypeIndex(1);
-    if (SUCCEEDED(result)) result = dialog->SetDefaultExtension(L"mcstructure");
+    if (SUCCEEDED(result)) result = dialog->SetDefaultExtension(image ? L"png" : L"mcstructure");
     if (FAILED(result)) return {std::nullopt, static_cast<unsigned long>(result)};
 
     if (!current.empty()) {
@@ -152,6 +154,10 @@ static StructureFileDialogResult selectFile(std::filesystem::path const& current
 
 StructureFileDialogResult selectStructureFile(std::filesystem::path const& current, std::stop_token stop) {
     return selectFile(current, stop, false);
+}
+
+StructureFileDialogResult selectMapArtImage(std::filesystem::path const& current, std::stop_token stop) {
+    return selectFile(current, stop, false, true);
 }
 
 StructureFileDialogResult selectMcstructureOutput(std::filesystem::path const& current, std::stop_token stop) {
