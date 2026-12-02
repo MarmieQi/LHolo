@@ -144,6 +144,8 @@
   "mapArt.resetPalette": "重置色表",
   "mapArt.enableAllPrompt": "确定要取消全部颜色的禁用状态吗？",
   "mapArt.resetPalettePrompt": "确定要重置色表吗？所有自定义优先方块和禁用状态都将恢复默认。",
+  "mapArt.mapSize": "地图尺寸",
+  "mapArt.mapSizeHint": "%s × %s 张（%s × %s 方块）",
   "capture.layerFill": "填充",
   "capture.unfilledLayersAir": "其余未设置的层以空气填充",
   "capture.layer": "层号",

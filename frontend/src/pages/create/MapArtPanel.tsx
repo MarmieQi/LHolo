@@ -3,10 +3,13 @@ import type { MapArtControls } from '../../application/useMapArt';
 import { LHoloButton, LHoloSectionGroup, LHoloSettingRow } from '../../components/LHoloControls';
 import { LHoloSelect } from '../../components/LHoloSelect';
 import type { MenuLabels } from '../../platform/bridge';
+import { formatMapSizeHint, MapArtSizeStepper } from './MapArtSizeStepper';
 
 export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapArtControls}) {
   const {state, submit, enabledCount, openPaletteModal} = mapArt;
   const palette = state?.palette;
+  const mapsX = state?.mapsX ?? 1;
+  const mapsZ = state?.mapsZ ?? 1;
   const ready = !!state && !state.busy && !state.source;
   const modeLabel = labels['label.captureMode'];
   return <>
@@ -14,6 +17,10 @@ export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapAr
       <LHoloSettingRow label={modeLabel}>
         <LHoloSelect label={modeLabel} value={0} options={[labels['mapArt.mode2d'], labels['mapArt.mode3d']]}
           disabledOptions={[1]} onChange={() => {}} />
+      </LHoloSettingRow>
+      <LHoloSettingRow label={labels['mapArt.mapSize']} hint={formatMapSizeHint(labels['mapArt.mapSizeHint'], mapsX, mapsZ)}>
+        <MapArtSizeStepper mapsX={mapsX} mapsZ={mapsZ} disabled={!ready}
+          onChange={(nextX, nextZ) => submit(`size:${nextX}:${nextZ}`)} />
       </LHoloSettingRow>
     </LHoloSectionGroup>
     <LHoloSectionGroup>

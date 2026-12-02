@@ -8,7 +8,13 @@
 namespace lholo::structure::mapart {
 
 inline constexpr int kMapSide = 128;
-using MapPixels = std::array<std::uint32_t, kMapSide * kMapSide>;
+inline constexpr int kMaxMapGridSide = 8;
+
+struct MapPixels {
+    int width{};
+    int height{};
+    std::vector<std::uint32_t> rgb;
+};
 
 struct MapArtResult {
     std::array<int, 3> size{};

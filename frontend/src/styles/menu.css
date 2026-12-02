@@ -475,6 +475,15 @@
 .lholo-map-art-crop-header { border-bottom:0.06rem solid #323235; }
 .lholo-map-art-crop-footer { border-top:0.06rem solid #323235; }
 .lholo-map-art-file-name { margin-left:0.85rem; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.lholo-map-art-size-stepper { flex-direction:row; align-items:center; flex-shrink:0; }
+.lholo-map-art-axis-stepper { flex-direction:row; align-items:center; }
+.lholo-map-art-axis-value { display:flex; align-items:center; justify-content:center; width:1.8rem; margin:0 0.15rem; text-align:center; font-size:0.9rem; color:#f5f5f5; }
+.lholo-map-art-axis-sep { display:flex; align-items:center; justify-content:center; margin:0 0.45rem; color:#949499; font-size:0.9rem; }
+.lholo-map-art-crop-header-left { flex-direction:row; align-items:center; min-width:0; flex:1; }
+.lholo-map-art-crop-header-right { flex-direction:row; align-items:center; flex-shrink:0; margin-left:0.75rem; }
+.lholo-map-art-crop-size-hint { margin:0 0 0 0.65rem; white-space:nowrap; }
+.lholo-map-art-crop-grid-v { position:absolute; top:0; bottom:0; width:0.06rem; background-color:rgba(255,255,255,0.45); pointer-events:none; }
+.lholo-map-art-crop-grid-h { position:absolute; left:0; right:0; height:0.06rem; background-color:rgba(255,255,255,0.45); pointer-events:none; }
 .lholo-map-art-crop-actions { display:flex; flex-direction:row; flex-shrink:0; }
 .lholo-map-art-crop-actions > * { margin-left:0.55rem; }
 .lholo-map-art-crop-stage { display:flex; flex:1; min-height:0; min-width:0; align-items:center; justify-content:center; background-color:#101012; }

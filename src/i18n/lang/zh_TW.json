@@ -144,6 +144,8 @@
   "mapArt.resetPalette": "重設色表",
   "mapArt.enableAllPrompt": "確定要取消全部顏色的停用狀態嗎？",
   "mapArt.resetPalettePrompt": "確定要重設色表嗎？所有自訂優先方塊與停用狀態都將恢復預設。",
+  "mapArt.mapSize": "地圖尺寸",
+  "mapArt.mapSizeHint": "%s × %s 張（%s × %s 方塊）",
   "capture.layerFill": "填充",
   "capture.unfilledLayersAir": "其餘未設定的層以空氣填充",
   "capture.layer": "層號",

@@ -4,7 +4,20 @@ import type { MapArtSource } from '../../platform/mapArtBridge';
 export interface CropArea {
   x: number;
   y: number;
-  size: number;
+  width: number;
+  height: number;
+}
+
+export function centeredCropArea(sourceWidth: number, sourceHeight: number, mapsX: number, mapsZ: number): CropArea {
+  const unit = Math.min(sourceWidth / mapsX, sourceHeight / mapsZ);
+  const width = Math.max(1, Math.min(sourceWidth, Math.floor(unit * mapsX)));
+  const height = Math.max(1, Math.min(sourceHeight, Math.floor(unit * mapsZ)));
+  return {
+    x: Math.floor((sourceWidth - width) / 2),
+    y: Math.floor((sourceHeight - height) / 2),
+    width,
+    height,
+  };
 }
 
 const corners = [
@@ -14,11 +27,13 @@ const corners = [
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(value)));
 
-export function MapArtCrop({source, label, enabled, area, scale, onScale, onCrop, onDragging}: {
+export function MapArtCrop({source, label, enabled, area, mapsX, mapsZ, scale, onScale, onCrop, onDragging}: {
   source: MapArtSource;
   label: string;
   enabled: boolean;
   area: CropArea;
+  mapsX: number;
+  mapsZ: number;
   scale: number;
   onScale(scale: number): void;
   onCrop(area: CropArea): void;
@@ -65,27 +80,42 @@ export function MapArtCrop({source, label, enabled, area, scale, onScale, onCrop
     const start = (event: MouseEvent) => {
       if (event.button !== 0) return;
       const pointer = point(event);
-      const handleSize = Math.min(18 / scale, area.size / 3);
+      const handleSize = Math.min(18 / scale, Math.min(area.width, area.height) / 3);
       const corner = corners.find(item =>
-        Math.abs(pointer.x - (area.x + (item.x > 0 ? area.size : 0))) <= handleSize
-        && Math.abs(pointer.y - (area.y + (item.y > 0 ? area.size : 0))) <= handleSize);
+        Math.abs(pointer.x - (area.x + (item.x > 0 ? area.width : 0))) <= handleSize
+        && Math.abs(pointer.y - (area.y + (item.y > 0 ? area.height : 0))) <= handleSize);
       if (corner) {
-        const anchorX = area.x + (corner.x < 0 ? area.size : 0);
-        const anchorY = area.y + (corner.y < 0 ? area.size : 0);
-        const maxSize = Math.min(corner.x < 0 ? anchorX : sourceWidth - anchorX,
-          corner.y < 0 ? anchorY : sourceHeight - anchorY);
-        const minSize = Math.min(maxSize, area.size, Math.max(1, Math.ceil(24 / scale)));
+        const anchorX = area.x + (corner.x < 0 ? area.width : 0);
+        const anchorY = area.y + (corner.y < 0 ? area.height : 0);
+        const availW = corner.x < 0 ? anchorX : sourceWidth - anchorX;
+        const availH = corner.y < 0 ? anchorY : sourceHeight - anchorY;
+        const maxUnit = Math.min(availW / mapsX, availH / mapsZ);
+        const curUnit = Math.min(area.width / mapsX, area.height / mapsZ);
+        const minSide = Math.min(mapsX, mapsZ);
+        const minUnit = Math.min(maxUnit, curUnit, Math.max(1 / minSide, Math.ceil(24 / scale) / minSide));
         drag = nextEvent => {
           const next = point(nextEvent);
-          const size = clamp(area.size + ((next.x - pointer.x) * corner.x + (next.y - pointer.y) * corner.y) / 2, minSize, maxSize);
-          return {x: corner.x < 0 ? anchorX - size : anchorX, y: corner.y < 0 ? anchorY - size : anchorY, size};
+          const delta = ((next.x - pointer.x) * corner.x / mapsX + (next.y - pointer.y) * corner.y / mapsZ) / 2;
+          const unit = Math.max(minUnit, Math.min(maxUnit, curUnit + delta));
+          const width = clamp(unit * mapsX, 1, availW);
+          const height = clamp(unit * mapsZ, 1, availH);
+          return {
+            x: corner.x < 0 ? anchorX - width : anchorX,
+            y: corner.y < 0 ? anchorY - height : anchorY,
+            width,
+            height,
+          };
         };
       } else {
-        if (pointer.x < area.x || pointer.x > area.x + area.size || pointer.y < area.y || pointer.y > area.y + area.size) return;
+        if (pointer.x < area.x || pointer.x > area.x + area.width || pointer.y < area.y || pointer.y > area.y + area.height) return;
         drag = nextEvent => {
           const next = point(nextEvent);
-          return {x: clamp(area.x + next.x - pointer.x, 0, sourceWidth - area.size),
-            y: clamp(area.y + next.y - pointer.y, 0, sourceHeight - area.size), size: area.size};
+          return {
+            x: clamp(area.x + next.x - pointer.x, 0, sourceWidth - area.width),
+            y: clamp(area.y + next.y - pointer.y, 0, sourceHeight - area.height),
+            width: area.width,
+            height: area.height,
+          };
         };
       }
       event.preventDefault();
@@ -117,7 +147,10 @@ export function MapArtCrop({source, label, enabled, area, scale, onScale, onCrop
       window.removeEventListener('blur', cancel);
       cancel();
     };
-  }, [area, enabled, onCrop, onDragging, sourceWidth, sourceHeight, scale]);
+  }, [area, enabled, mapsX, mapsZ, onCrop, onDragging, sourceWidth, sourceHeight, scale]);
+
+  const verticalLines = mapsX > 1 ? Array.from({length: mapsX - 1}, (_, i) => i + 1) : [];
+  const horizontalLines = mapsZ > 1 ? Array.from({length: mapsZ - 1}, (_, i) => i + 1) : [];
 
   return <div ref={stage} className="lholo-map-art-crop-stage">
     {scale > 0 && <div ref={frame} className="lholo-map-art-source"
@@ -125,8 +158,12 @@ export function MapArtCrop({source, label, enabled, area, scale, onScale, onCrop
       <img src={source.url} alt={label} className="lholo-map-art-source-image" />
       <div className="lholo-map-art-crop-frame" style={{
         left: `${crop.x * scale}px`, top: `${crop.y * scale}px`,
-        width: `${crop.size * scale}px`, height: `${crop.size * scale}px`,
+        width: `${crop.width * scale}px`, height: `${crop.height * scale}px`,
       }}>
+        {verticalLines.map(i => <div key={'v' + i} className="lholo-map-art-crop-grid-v"
+          style={{left: `${(i / mapsX) * 100}%`}} />)}
+        {horizontalLines.map(j => <div key={'h' + j} className="lholo-map-art-crop-grid-h"
+          style={{top: `${(j / mapsZ) * 100}%`}} />)}
         {corners.map(corner => <div key={corner.name}
           className={`lholo-map-art-corner lholo-map-art-corner-${corner.name}`} />)}
       </div>

@@ -39,7 +39,7 @@ FlatMapPalette buildFlatMapPalette() {
     for (auto const& entry : BlockTypeRegistry::get().mBlockLookupMap.get()) {
         auto const& type = *entry.second;
         auto const* block = type.mDefaultState;
-        if (!block || !type.mIsVanilla || !type.mIsOpaqueFullBlock || type.mFalling || type.mIsHiddenInCommands)
+        if (!block || !type.mIsOpaqueFullBlock || type.mFalling || type.mIsHiddenInCommands)
             continue;
 
         auto const& color = type.mMapColor.get();

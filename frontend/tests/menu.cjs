@@ -615,7 +615,7 @@ click(labels['mapArt.tab']);
 const mapArtFacet = 'lholo.map-art.intent';
 const mapArtIntent = () => events.filter(args => args[0] === 'facet:request' && args[1] === mapArtFacet).at(-1)?.[3].request;
 const mapArtState = (changes = {}) => receive(JSON.stringify({
-  busy: false, palette: [
+  busy: false, mapsX: 1, mapsZ: 1, palette: [
     {rgb: 0x0a2bc0, block: 'minecraft:blue_concrete', name: '蓝色混凝土', disabled: false, blocks: [
       {id: 'minecraft:blue_concrete', name: '蓝色混凝土'},
       {id: 'minecraft:blue_wool', name: '蓝色羊毛'},
@@ -694,7 +694,7 @@ dispatchDocEvent('mousemove', {clientX: 62, clientY: 62});
 dispatchDocEvent('mouseup', {clientX: 62, clientY: 62});
 assert.equal(tree.root.findByProps({className: 'lholo-map-art-crop-frame'}).props.style.width, '64px');
 click(labels['mapArt.useCrop']);
-assert.equal(mapArtIntent(), 'crop:0:0:500');
+assert.equal(mapArtIntent(), 'crop:0:0:500:500:1:1');
 mapArtState({imageName: 'color.png'});
 assert.equal(tree.root.findAllByType('img').length, 0);
 assert(nodeText(tree.root).includes('color.png'));
@@ -724,7 +724,7 @@ assert.equal(tree.root.findByType('img').props.src, photoSource.url);
 assert.equal(cropTop(), '32px');
 assert.equal(buttonByLabel(labels['mapArt.useCrop']).props.disabled, false);
 click(labels['mapArt.useCrop']);
-assert.equal(mapArtIntent(), 'crop:0:512:3072');
+assert.equal(mapArtIntent(), 'crop:0:512:3072:3072:1:1');
 mapArtState({imageName: 'photo.jpg'});
 cropStageBounds = {width: 0, height: 0};
 mapArtState({source: {...photoSource, url: 'ui://./hbui/lholo-map-art-source-3.png'}});
@@ -732,6 +732,15 @@ assert.equal(frameCallbacks.size, 1);
 click(labels['button.cancel']);
 mapArtState({imageName: 'photo.jpg'});
 assert.equal(frameCallbacks.size, 0, 'Closing the crop dialog cancels the layout measurement');
+renderer.act(() => tree.root.findAllByType('button').filter(b => b.props.className?.includes('lholo-stepper-button'))[1].props.onClick());
+assert.equal(mapArtIntent(), 'size:2:1');
+mapArtState({mapsX: 2, mapsZ: 1, source: mapArtSource});
+cropStageBounds = {width: 512, height: 256};
+advanceFrame();
+assert.equal(tree.root.findAllByProps({className: 'lholo-map-art-crop-grid-v'}).length, 1);
+click(labels['mapArt.useCrop']);
+assert.equal(mapArtIntent(), 'crop:0:750:1000:500:2:1');
+mapArtState({mapsX: 2, mapsZ: 1, imageName: 'color.png'});
 click(labels['capture.tabCustom']);
 assert.equal([...listeners].filter(listener => listener.name === 'lholo:map-art').length, 1);
 captureState({revision: 9, ack: 8, worldAvailable: false});

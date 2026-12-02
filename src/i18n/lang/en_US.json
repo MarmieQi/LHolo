@@ -144,6 +144,8 @@
   "mapArt.resetPalette": "Reset Palette",
   "mapArt.enableAllPrompt": "Enable all disabled colors?",
   "mapArt.resetPalettePrompt": "Reset the palette? All preferred blocks and disabled colors will be restored to defaults.",
+  "mapArt.mapSize": "Map Size",
+  "mapArt.mapSizeHint": "%s × %s maps (%s × %s blocks)",
   "capture.layerFill": "Fill",
   "capture.unfilledLayersAir": "Unconfigured layers are filled with air",
   "capture.layer": "Layer",

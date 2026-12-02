@@ -144,6 +144,8 @@
   "mapArt.resetPalette": "Сбросить палитру",
   "mapArt.enableAllPrompt": "Включить все отключённые цвета?",
   "mapArt.resetPalettePrompt": "Сбросить палитру? Все выбранные блоки и отключения цветов вернутся к значениям по умолчанию.",
+  "mapArt.mapSize": "Размер карты",
+  "mapArt.mapSizeHint": "%s × %s карт (%s × %s блоков)",
   "capture.layerFill": "Заполнение",
   "capture.unfilledLayersAir": "Остальные слои заполняются воздухом",
   "capture.layer": "Слой",

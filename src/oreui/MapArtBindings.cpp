@@ -24,7 +24,7 @@ namespace {
 
 using namespace structure::mapart;
 using nlohmann::json;
-enum class Action { Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette };
+enum class Action { Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette, SetSize };
 
 struct CropSource {
     MapArtImage image;
@@ -55,6 +55,8 @@ FlatMapPalette palette;
 PaletteConfig paletteConfig;
 std::size_t sourceRevision{};
 MapArtCrop requestedCrop;
+int mapsX{1}, mapsZ{1};
+int requestedMapsX{1}, requestedMapsZ{1};
 std::uint32_t requestedBlockRgb{};
 std::string requestedBlockId;
 bool discardImage{}, refreshPalette{};
@@ -102,10 +104,17 @@ void saveAndRefreshPalette() {
 
 bool busy() { return dialogAction.has_value() || imageWork.valid(); }
 
-SelectedImage selectImage(MapArtImage const& image, std::string name, MapArtCrop crop, FlatMapPalette const& colors) {
-    auto pixels = cropMapArtImage(image, crop);
+SelectedImage selectImage(
+    MapArtImage const& image,
+    std::string name,
+    MapArtCrop crop,
+    int targetMapsX,
+    int targetMapsZ,
+    FlatMapPalette const& colors
+) {
+    auto pixels = cropMapArtImage(image, crop, targetMapsX * kMapSide, targetMapsZ * kMapSide);
     auto art = makeFlatMapArt(pixels, colors);
-    return {pixels, std::move(art), std::move(name)};
+    return {std::move(pixels), std::move(art), std::move(name)};
 }
 
 std::optional<ImageWorkResult> openImage(std::filesystem::path const& path, std::size_t revision) {
@@ -132,20 +141,41 @@ bool queueMapArtIntent(std::string_view request) {
     else if (request.starts_with("crop:") && cropSource) {
         request.remove_prefix(5);
         MapArtCrop crop;
-        for (auto* value : {&crop.x, &crop.y, &crop.size}) {
+        int nextMapsX{}, nextMapsZ{};
+        int* const fields[]{&crop.x, &crop.y, &crop.width, &crop.height, &nextMapsX, &nextMapsZ};
+        for (auto* value : fields) {
             auto const end = request.find(':');
             auto const field = request.substr(0, end);
-            if (field.empty() || (end == std::string_view::npos) != (value == &crop.size)) return false;
+            if (field.empty() || (end == std::string_view::npos) != (value == &nextMapsZ)) return false;
             auto const parsed = std::from_chars(field.data(), field.data() + field.size(), *value);
             if (parsed.ec != std::errc{} || parsed.ptr != field.data() + field.size()) return false;
             request.remove_prefix(field.size() + (end != std::string_view::npos));
         }
         auto const& image = cropSource->image;
-        if (crop.size <= 0 || crop.x < 0 || crop.y < 0
-            || crop.x > image.width - crop.size || crop.y > image.height - crop.size)
+        if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide
+            || crop.width <= 0 || crop.height <= 0 || crop.x < 0 || crop.y < 0
+            || crop.x > image.width - crop.width || crop.y > image.height - crop.height)
             return false;
         requestedCrop = crop;
+        requestedMapsX = nextMapsX;
+        requestedMapsZ = nextMapsZ;
         pending = Action::Crop;
+    } else if (request.starts_with("size:") && !cropSource) {
+        request.remove_prefix(5);
+        int nextMapsX{}, nextMapsZ{};
+        int* const fields[]{&nextMapsX, &nextMapsZ};
+        for (auto* value : fields) {
+            auto const end = request.find(':');
+            auto const field = request.substr(0, end);
+            if (field.empty() || (end == std::string_view::npos) != (value == &nextMapsZ)) return false;
+            auto const parsed = std::from_chars(field.data(), field.data() + field.size(), *value);
+            if (parsed.ec != std::errc{} || parsed.ptr != field.data() + field.size()) return false;
+            request.remove_prefix(field.size() + (end != std::string_view::npos));
+        }
+        if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide) return false;
+        requestedMapsX = nextMapsX;
+        requestedMapsZ = nextMapsZ;
+        pending = Action::SetSize;
     } else if (request.starts_with("block:") && !cropSource) {
         request.remove_prefix(6);
         auto const sep = request.find(':');
@@ -239,14 +269,25 @@ void processMapArtActions() {
     case Action::Crop: {
         auto colors = activePalette();
         if (colors.empty()) break;
+        mapsX = requestedMapsX;
+        mapsZ = requestedMapsZ;
         status = "mapArt.processing";
         imageWork = std::async(std::launch::async,
-            [image = cropSource->image, name = cropSource->name, crop = requestedCrop, colors = std::move(colors)]()
+            [image = cropSource->image, name = cropSource->name, crop = requestedCrop,
+                targetMapsX = mapsX, targetMapsZ = mapsZ, colors = std::move(colors)]()
                 -> std::optional<ImageWorkResult> {
-                return ImageWorkResult{{}, selectImage(image, name, crop, colors)};
+                return ImageWorkResult{{}, selectImage(image, name, crop, targetMapsX, targetMapsZ, colors)};
             });
         break;
     }
+    case Action::SetSize:
+        if (mapsX != requestedMapsX || mapsZ != requestedMapsZ) {
+            mapsX = requestedMapsX;
+            mapsZ = requestedMapsZ;
+            selected.reset();
+            published.clear();
+        }
+        break;
     case Action::CancelCrop:
         cropSource.reset();
         break;
@@ -300,6 +341,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     std::lock_guard lock(mutex);
     auto state = json{
         {"busy", busy()}, {"paletteSize", palette.size()},
+        {"mapsX", mapsX}, {"mapsZ", mapsZ},
         {"status", status},
         {"imageName", selected ? selected->name : ""},
         {"source", cropSource ? json{

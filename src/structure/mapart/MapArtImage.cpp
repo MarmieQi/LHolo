@@ -32,15 +32,15 @@ std::optional<MapArtImage> readMapArtImage(std::filesystem::path const& path) {
     return image;
 }
 
-MapPixels cropMapArtImage(MapArtImage const& image, MapArtCrop crop) {
-    auto const [left, top, side] = crop;
-    MapPixels result{};
-    for (int z = 0; z < kMapSide; ++z) {
-        int const firstZ = z * side / kMapSide;
-        int const endZ = std::max(firstZ + 1, (z + 1) * side / kMapSide);
-        for (int x = 0; x < kMapSide; ++x) {
-            int const firstX = x * side / kMapSide;
-            int const endX = std::max(firstX + 1, (x + 1) * side / kMapSide);
+MapPixels cropMapArtImage(MapArtImage const& image, MapArtCrop crop, int targetWidth, int targetHeight) {
+    auto const [left, top, cropWidth, cropHeight] = crop;
+    MapPixels result{targetWidth, targetHeight, std::vector<std::uint32_t>(static_cast<std::size_t>(targetWidth) * targetHeight)};
+    for (int z = 0; z < targetHeight; ++z) {
+        int const firstZ = z * cropHeight / targetHeight;
+        int const endZ = std::max(firstZ + 1, (z + 1) * cropHeight / targetHeight);
+        for (int x = 0; x < targetWidth; ++x) {
+            int const firstX = x * cropWidth / targetWidth;
+            int const endX = std::max(firstX + 1, (x + 1) * cropWidth / targetWidth);
             std::array<unsigned, 3> sum{};
             for (int row = firstZ; row < endZ; ++row)
                 for (int col = firstX; col < endX; ++col) {
@@ -49,7 +49,8 @@ MapPixels cropMapArtImage(MapArtImage const& image, MapArtCrop crop) {
                         sum[channel] += pixel[channel] * pixel[3] + 255 * (255 - pixel[3]);
                 }
             unsigned const divisor = 255 * (endZ - firstZ) * (endX - firstX);
-            result[z * kMapSide + x] = (sum[0] / divisor << 16) | (sum[1] / divisor << 8) | (sum[2] / divisor);
+            result.rgb[static_cast<std::size_t>(z) * targetWidth + x] =
+                (sum[0] / divisor << 16) | (sum[1] / divisor << 8) | (sum[2] / divisor);
         }
     }
     return result;

@@ -27,7 +27,7 @@ function sampleSource() {
 }
 
 export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
-  let state: MapArtState = {busy: false, palette: [
+  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, palette: [
     {rgb: 0x1a1a1a, block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
       {id: 'minecraft:black_concrete', name: '黑色混凝土'},
       {id: 'minecraft:black_wool', name: '黑色羊毛'},
@@ -60,8 +60,17 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
       if (action === 'open') state = {...state, source: {
         url: image.toDataURL('image/png'), width: image.width, height: image.height, imageName: 'mountains.png',
       }};
-      if (action.startsWith('crop:') && state.source)
-        state = {...state, imageName: state.source.imageName, source: null};
+      if (action.startsWith('size:')) {
+        const [, xText, zText] = action.split(':');
+        const nextX = Number(xText), nextZ = Number(zText);
+        if (nextX >= 1 && nextX <= 8 && nextZ >= 1 && nextZ <= 8)
+          state = {...state, mapsX: nextX, mapsZ: nextZ, imageName: state.mapsX === nextX && state.mapsZ === nextZ ? state.imageName : ''};
+      }
+      if (action.startsWith('crop:') && state.source) {
+        const parts = action.split(':');
+        state = {...state, mapsX: Number(parts[5]) || state.mapsX, mapsZ: Number(parts[6]) || state.mapsZ,
+          imageName: state.source.imageName, source: null};
+      }
       if (action === 'cancelCrop') state = {...state, source: null};
       if (action.startsWith('block:')) {
         const rest = action.slice(6);

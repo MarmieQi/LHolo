@@ -12,16 +12,16 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
     };
     std::vector<Vec3> colors;
     MapArtResult result;
-    result.size = {kMapSide, 1, kMapSide};
-    result.indices.resize(pixels.size());
+    result.size = {pixels.width, 1, pixels.height};
+    result.indices.resize(pixels.rgb.size());
     for (auto const& color : palette) {
         colors.push_back(toLab(color.rgb));
         result.palette.push_back(color.block);
     }
-    for (int z = 0; z < kMapSide; ++z) {
-        for (int x = 0; x < kMapSide; ++x) {
-            auto const i = z * kMapSide + x;
-            auto const pixel = toLab(pixels[i]);
+    for (int z = 0; z < pixels.height; ++z) {
+        for (int x = 0; x < pixels.width; ++x) {
+            auto const i = static_cast<std::size_t>(z) * pixels.width + x;
+            auto const pixel = toLab(pixels.rgb[i]);
             auto distance = [&](Vec3 const& candidate) {
                 auto const delta = candidate - pixel;
                 return delta.dot(delta);
@@ -29,7 +29,7 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
             auto const index = std::min_element(colors.begin(), colors.end(), [&](Vec3 const& a, Vec3 const& b) {
                 return distance(a) < distance(b);
             }) - colors.begin();
-            result.indices[x * kMapSide + z] = static_cast<int>(index);
+            result.indices[static_cast<std::size_t>(x) * pixels.height + z] = static_cast<int>(index);
         }
     }
     return result;

@@ -144,6 +144,8 @@
   "mapArt.resetPalette": "Redefinir paleta",
   "mapArt.enableAllPrompt": "Ativar todas as cores desativadas?",
   "mapArt.resetPalettePrompt": "Redefinir a paleta? Todos os blocos preferidos e cores desativadas voltarão ao padrão.",
+  "mapArt.mapSize": "Tamanho do mapa",
+  "mapArt.mapSizeHint": "%s × %s mapas (%s × %s blocos)",
   "capture.layerFill": "Preenchimento",
   "capture.unfilledLayersAir": "Camadas não configuradas são preenchidas com ar",
   "capture.layer": "Camada",

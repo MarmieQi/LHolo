@@ -9,7 +9,7 @@
 namespace lholo::structure::mapart {
 
 struct MapArtCrop {
-    int x{}, y{}, size{};
+    int x{}, y{}, width{}, height{};
 };
 
 struct MapArtImage {
@@ -18,7 +18,7 @@ struct MapArtImage {
 };
 
 std::optional<MapArtImage> readMapArtImage(std::filesystem::path const&);
-MapPixels cropMapArtImage(MapArtImage const&, MapArtCrop crop);
+MapPixels cropMapArtImage(MapArtImage const&, MapArtCrop crop, int targetWidth, int targetHeight);
 std::string encodeMapArtSource(MapArtImage const&);
 
 }
