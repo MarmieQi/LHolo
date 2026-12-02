@@ -17,6 +17,13 @@ int materialPriority(std::string_view id) {
     return 3;
 }
 
+std::uint32_t baseMapRgb(mce::Color const& color) {
+    auto byte = [](float channel) {
+        return static_cast<std::uint32_t>(std::clamp(channel, 0.0f, 1.0f) * 255.0f);
+    };
+    return (byte(color.r) << 16) | (byte(color.g) << 8) | byte(color.b);
+}
+
 std::uint32_t flatMapRgb(mce::Color const& color) {
     // The native terrain sampler uses 220/255 for equal-height solid blocks.
     auto byte = [](float channel) {
@@ -38,7 +45,7 @@ FlatMapPalette buildFlatMapPalette() {
         auto const& color = type.mMapColor.get();
         if (type.mTintMethod != TintMethod::None || color.a <= 0.0f) continue;
 
-        palette.push_back({block->getTypeName(), flatMapRgb(color)});
+        palette.push_back({block->getTypeName(), flatMapRgb(color), baseMapRgb(color), {}});
     }
 
     std::ranges::sort(palette, [](FlatMapColor const& a, FlatMapColor const& b) {
@@ -46,9 +53,16 @@ FlatMapPalette buildFlatMapPalette() {
         return std::tuple{materialPriority(a.block), std::string_view{a.block}}
             < std::tuple{materialPriority(b.block), std::string_view{b.block}};
     });
-    auto duplicates = std::ranges::unique(palette, {}, &FlatMapColor::rgb);
-    palette.erase(duplicates.begin(), duplicates.end());
-    return palette;
+    FlatMapPalette grouped;
+    for (auto& entry : palette) {
+        if (!grouped.empty() && grouped.back().rgb == entry.rgb) {
+            grouped.back().blocks.push_back(std::move(entry.block));
+        } else {
+            auto block = entry.block;
+            grouped.push_back({std::move(block), entry.rgb, entry.baseRgb, {std::move(entry.block)}});
+        }
+    }
+    return grouped;
 }
 
 }

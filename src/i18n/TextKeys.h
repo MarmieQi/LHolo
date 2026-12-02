@@ -155,7 +155,6 @@
     LHOLO_TEXT_KEY("mapArt.emptyImage", MapArtEmptyImage, "") \
     LHOLO_TEXT_KEY("mapArt.palette", MapArtPalette, "")   \
     LHOLO_TEXT_KEY("mapArt.showPalette", MapArtShowPalette, "")           \
-    LHOLO_TEXT_KEY("mapArt.hidePalette", MapArtHidePalette, "")           \
     LHOLO_TEXT_KEY("mapArt.noColors", MapArtNoColors, "")            \
     LHOLO_TEXT_KEY("mapArt.open", MapArtOpen, "")            \
     LHOLO_TEXT_KEY("mapArt.export", MapArtExport, "")            \
@@ -168,6 +167,13 @@
     LHOLO_TEXT_KEY("mapArt.processing", MapArtProcessing, "")            \
     LHOLO_TEXT_KEY("mapArt.imageFailed", MapArtImageFailed, "")            \
     LHOLO_TEXT_KEY("mapArt.saved", MapArtSaved, "")            \
+    LHOLO_TEXT_KEY("mapArt.disableColor", MapArtDisableColor, "") \
+    LHOLO_TEXT_KEY("mapArt.enableColor", MapArtEnableColor, "") \
+    LHOLO_TEXT_KEY("mapArt.paletteSummary", MapArtPaletteSummary, "") \
+    LHOLO_TEXT_KEY("mapArt.enableAll", MapArtEnableAll, "") \
+    LHOLO_TEXT_KEY("mapArt.resetPalette", MapArtResetPalette, "") \
+    LHOLO_TEXT_KEY("mapArt.enableAllPrompt", MapArtEnableAllPrompt, "") \
+    LHOLO_TEXT_KEY("mapArt.resetPalettePrompt", MapArtResetPalettePrompt, "") \
     LHOLO_TEXT_KEY("capture.layerFill", CaptureLayerFill, "") \
     LHOLO_TEXT_KEY("capture.unfilledLayersAir", CaptureUnfilledLayersAir, "") \
     LHOLO_TEXT_KEY("capture.layer", CaptureLayer, "") \

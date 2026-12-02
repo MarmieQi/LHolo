@@ -1,12 +1,18 @@
 #include "oreui/MapArtBindings.h"
 
+#include "block/BlockDisplayName.h"
+#include "i18n/Translator.h"
+#include "ll/api/mod/NativeMod.h"
 #include "nlohmann/json.hpp"
+#include "plugin/LHolo.h"
 #include "structure/StructurePaths.h"
 #include "structure/capture/McstructureExporter.h"
 #include "structure/mapart/MapArtImage.h"
+#include "structure/mapart/MapArtPaletteStore.h"
 #include "structure/mapart/2d/FlatMapArt.h"
 #include "ui/StructureFilePicker.h"
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <future>
@@ -18,7 +24,7 @@ namespace {
 
 using namespace structure::mapart;
 using nlohmann::json;
-enum class Action { Open, Export, Crop, CancelCrop };
+enum class Action { Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette };
 
 struct CropSource {
     MapArtImage image;
@@ -28,6 +34,7 @@ struct CropSource {
 };
 
 struct SelectedImage {
+    MapPixels pixels;
     MapArtResult art;
     std::string name;
 };
@@ -45,16 +52,60 @@ std::future<std::optional<ImageWorkResult>> imageWork;
 std::optional<CropSource> cropSource;
 std::optional<SelectedImage> selected;
 FlatMapPalette palette;
+PaletteConfig paletteConfig;
 std::size_t sourceRevision{};
 MapArtCrop requestedCrop;
+std::uint32_t requestedBlockRgb{};
+std::string requestedBlockId;
 bool discardImage{}, refreshPalette{};
 std::string_view status;
 std::string published;
 
+std::filesystem::path paletteConfigPath() {
+    return LHolo::getInstance().getSelf().getConfigDir() / "palette.json";
+}
+
+void applyPaletteConfig() {
+    for (auto& color : palette) {
+        auto const it = paletteConfig.blocks.find(color.baseRgb);
+        if (it != paletteConfig.blocks.end()
+            && std::ranges::find(color.blocks, it->second) != color.blocks.end())
+            color.block = it->second;
+        color.disabled = paletteConfig.disabled.contains(color.baseRgb);
+    }
+}
+
+FlatMapPalette activePalette() {
+    FlatMapPalette active;
+    active.reserve(palette.size());
+    for (auto const& color : palette)
+        if (!color.disabled) active.push_back(color);
+    return active;
+}
+
+std::size_t enabledColorCount() {
+    return static_cast<std::size_t>(std::ranges::count_if(palette, [](FlatMapColor const& c) { return !c.disabled; }));
+}
+
+void saveAndRefreshPalette() {
+    try {
+        savePaletteConfig(paletteConfigPath(), paletteConfig);
+    } catch (std::exception const& error) {
+        LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to save palette.json: {}", error.what());
+    }
+    if (selected) {
+        auto const colors = activePalette();
+        if (!colors.empty()) selected->art = makeFlatMapArt(selected->pixels, colors);
+    }
+    published.clear();
+}
+
 bool busy() { return dialogAction.has_value() || imageWork.valid(); }
 
 SelectedImage selectImage(MapArtImage const& image, std::string name, MapArtCrop crop, FlatMapPalette const& colors) {
-    return {makeFlatMapArt(cropMapArtImage(image, crop), colors), std::move(name)};
+    auto pixels = cropMapArtImage(image, crop);
+    auto art = makeFlatMapArt(pixels, colors);
+    return {pixels, std::move(art), std::move(name)};
 }
 
 std::optional<ImageWorkResult> openImage(std::filesystem::path const& path, std::size_t revision) {
@@ -76,6 +127,8 @@ bool queueMapArtIntent(std::string_view request) {
     if (request == "open" && !cropSource) pending = Action::Open;
     else if (request == "export" && !cropSource && selected) pending = Action::Export;
     else if (request == "cancelCrop" && cropSource) pending = Action::CancelCrop;
+    else if (request == "enableAll" && !cropSource) pending = Action::EnableAllColors;
+    else if (request == "resetPalette" && !cropSource) pending = Action::ResetPalette;
     else if (request.starts_with("crop:") && cropSource) {
         request.remove_prefix(5);
         MapArtCrop crop;
@@ -93,6 +146,28 @@ bool queueMapArtIntent(std::string_view request) {
             return false;
         requestedCrop = crop;
         pending = Action::Crop;
+    } else if (request.starts_with("block:") && !cropSource) {
+        request.remove_prefix(6);
+        auto const sep = request.find(':');
+        if (sep == std::string_view::npos || sep == 0 || sep + 1 >= request.size()) return false;
+        std::uint32_t rgb{};
+        auto const parsed = std::from_chars(request.data(), request.data() + sep, rgb);
+        if (parsed.ec != std::errc{} || parsed.ptr != request.data() + sep) return false;
+        auto const blockId = request.substr(sep + 1);
+        auto const it = std::ranges::find(palette, rgb, &FlatMapColor::rgb);
+        if (it == palette.end() || std::ranges::find(it->blocks, blockId) == it->blocks.end()) return false;
+        requestedBlockRgb = rgb;
+        requestedBlockId = std::string{blockId};
+        pending = Action::SelectBlock;
+    } else if (request.starts_with("toggle:") && !cropSource) {
+        request.remove_prefix(7);
+        std::uint32_t rgb{};
+        auto const parsed = std::from_chars(request.data(), request.data() + request.size(), rgb);
+        if (parsed.ec != std::errc{} || parsed.ptr != request.data() + request.size()) return false;
+        auto const it = std::ranges::find(palette, rgb, &FlatMapColor::rgb);
+        if (it == palette.end() || (!it->disabled && enabledColorCount() <= 1)) return false;
+        requestedBlockRgb = rgb;
+        pending = Action::ToggleColor;
     } else return false;
     return true;
 }
@@ -108,6 +183,13 @@ void processMapArtActions() {
     std::lock_guard lock(mutex);
     if (std::exchange(refreshPalette, false)) {
         palette = buildFlatMapPalette();
+        try {
+            paletteConfig = loadPaletteConfig(paletteConfigPath());
+        } catch (std::exception const& error) {
+            LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to load palette.json: {}", error.what());
+            paletteConfig = {};
+        }
+        applyPaletteConfig();
         status = palette.empty() ? "mapArt.noColors" : "";
     }
 
@@ -150,18 +232,21 @@ void processMapArtActions() {
     status = {};
     switch (*action) {
     case Action::Open:
-        if (palette.empty()) break;
+        if (enabledColorCount() == 0) break;
         if (imagePicker.start({})) dialogAction = *action;
         else status = "mapArt.dialogFailed";
         break;
-    case Action::Crop:
+    case Action::Crop: {
+        auto colors = activePalette();
+        if (colors.empty()) break;
         status = "mapArt.processing";
         imageWork = std::async(std::launch::async,
-            [image = cropSource->image, name = cropSource->name, crop = requestedCrop, colors = palette]()
+            [image = cropSource->image, name = cropSource->name, crop = requestedCrop, colors = std::move(colors)]()
                 -> std::optional<ImageWorkResult> {
                 return ImageWorkResult{{}, selectImage(image, name, crop, colors)};
             });
         break;
+    }
     case Action::CancelCrop:
         cropSource.reset();
         break;
@@ -170,6 +255,44 @@ void processMapArtActions() {
             dialogAction = *action;
         else status = "mapArt.dialogFailed";
         break;
+    case Action::SelectBlock: {
+        auto const it = std::ranges::find(palette, requestedBlockRgb, &FlatMapColor::rgb);
+        if (it == palette.end()) break;
+        it->block = std::move(requestedBlockId);
+        if (!it->blocks.empty() && it->block == it->blocks.front())
+            paletteConfig.blocks.erase(it->baseRgb);
+        else
+            paletteConfig.blocks[it->baseRgb] = it->block;
+        saveAndRefreshPalette();
+        break;
+    }
+    case Action::ToggleColor: {
+        auto const it = std::ranges::find(palette, requestedBlockRgb, &FlatMapColor::rgb);
+        if (it == palette.end() || (!it->disabled && enabledColorCount() <= 1)) break;
+        it->disabled = !it->disabled;
+        if (it->disabled)
+            paletteConfig.disabled.insert(it->baseRgb);
+        else
+            paletteConfig.disabled.erase(it->baseRgb);
+        saveAndRefreshPalette();
+        break;
+    }
+    case Action::EnableAllColors: {
+        for (auto& color : palette) color.disabled = false;
+        paletteConfig.disabled.clear();
+        saveAndRefreshPalette();
+        break;
+    }
+    case Action::ResetPalette: {
+        for (auto& color : palette) {
+            color.disabled = false;
+            if (!color.blocks.empty()) color.block = color.blocks.front();
+        }
+        paletteConfig.blocks.clear();
+        paletteConfig.disabled.clear();
+        saveAndRefreshPalette();
+        break;
+    }
     }
 }
 
@@ -187,9 +310,24 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     auto summary = state.dump();
     if (!force && published == summary) return {};
     published = std::move(summary);
+    auto const locale = block::blockDisplayLocale(i18n::languageCode(i18n::language()));
     auto colors = json::array();
-    for (auto const& color : palette)
-        colors.push_back({{"rgb", color.rgb}, {"block", color.block}});
+    for (auto const& color : palette) {
+        auto blocks = json::array();
+        std::string selectedName;
+        for (auto const& id : color.blocks) {
+            auto name = block::localizedBlockName(id, locale);
+            if (id == color.block) selectedName = name;
+            blocks.push_back({{"id", id}, {"name", std::move(name)}});
+        }
+        colors.push_back({
+            {"rgb", color.rgb},
+            {"block", color.block},
+            {"name", std::move(selectedName)},
+            {"blocks", std::move(blocks)},
+            {"disabled", color.disabled},
+        });
+    }
     state["palette"] = std::move(colors);
     state.erase("paletteSize");
     return state.dump();
@@ -221,6 +359,8 @@ void shutdownMapArtBindings() {
     if (imageWork.valid()) imageWork.wait();
     imageWork = {};
     palette.clear();
+    paletteConfig.blocks.clear();
+    paletteConfig.disabled.clear();
 }
 
 }

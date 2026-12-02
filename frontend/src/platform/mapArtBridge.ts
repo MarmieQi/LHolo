@@ -1,10 +1,27 @@
 import './bridge';
 
-export type MapArtAction = 'refresh' | 'open' | 'export' | 'cancelCrop' | `crop:${number}:${number}:${number}`;
+export type MapArtAction =
+  | 'refresh'
+  | 'open'
+  | 'export'
+  | 'cancelCrop'
+  | 'enableAll'
+  | 'resetPalette'
+  | `crop:${number}:${number}:${number}`
+  | `block:${number}:${string}`
+  | `toggle:${number}`;
 
-interface MapArtColor {
+export interface MapArtBlockOption {
+  id: string;
+  name: string;
+}
+
+export interface MapArtColor {
   rgb: number;
   block: string;
+  name: string;
+  blocks: readonly MapArtBlockOption[];
+  disabled?: boolean;
 }
 
 export interface MapArtSource {

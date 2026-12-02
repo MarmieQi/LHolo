@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import type { MapArtControls } from '../../application/useMapArt';
 import { LHoloButton, LHoloSectionGroup, LHoloSettingRow } from '../../components/LHoloControls';
 import { LHoloSelect } from '../../components/LHoloSelect';
 import type { MenuLabels } from '../../platform/bridge';
 
 export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapArtControls}) {
-  const {state, submit} = mapArt;
-  const [showPalette, setShowPalette] = useState(false);
+  const {state, submit, enabledCount, openPaletteModal} = mapArt;
   const palette = state?.palette;
   const ready = !!state && !state.busy && !state.source;
   const modeLabel = labels['label.captureMode'];
@@ -19,27 +18,14 @@ export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapAr
     </LHoloSectionGroup>
     <LHoloSectionGroup>
       <LHoloSettingRow label={labels['mapArt.source']} hint={state?.imageName || labels['mapArt.emptyImage']}>
-        <LHoloButton label={labels['mapArt.open']} disabled={!ready || !palette?.length} onClick={() => submit('open')} />
+        <LHoloButton label={labels['mapArt.open']} disabled={!ready || enabledCount === 0} onClick={() => submit('open')} />
       </LHoloSettingRow>
-      {!!palette?.length && <>
-        <LHoloSettingRow label={labels['mapArt.palette']}>
-          <LHoloButton
-            label={labels[showPalette ? 'mapArt.hidePalette' : 'mapArt.showPalette'].replace('%s', String(palette.length))}
-            onClick={() => setShowPalette(!showPalette)} />
-        </LHoloSettingRow>
-        {showPalette && <div className="lholo-map-art-palette">
-          {palette.map(({rgb, block}) => {
-            const hex = '#' + rgb.toString(16).padStart(6, '0').toUpperCase();
-            return <div className="lholo-map-art-color" key={rgb}>
-              <span className="lholo-map-art-swatch" style={{backgroundColor: hex}} />
-              <div className="lholo-map-art-color-label">
-                <div>{hex}</div>
-                <div className="lholo-muted">{block}</div>
-              </div>
-            </div>;
-          })}
-        </div>}
-      </>}
+      {!!palette?.length && <LHoloSettingRow label={labels['mapArt.palette']}>
+        <LHoloButton
+          label={labels['mapArt.showPalette'].replace('%s', String(enabledCount))}
+          disabled={!ready}
+          onClick={openPaletteModal} />
+      </LHoloSettingRow>}
     </LHoloSectionGroup>
     <div className="lholo-action-row">
       <LHoloButton label={labels['mapArt.export']} disabled={!ready || !state?.imageName} onClick={() => submit('export')} />

@@ -165,7 +165,7 @@ LL_TYPE_INSTANCE_HOOK(MenuViewUpdate, ll::memory::HookPriority::Normal,
         if (auto update = takeRenderSettingsUpdate(ready)) $triggerEvent("lholo:render", *update);
         if (auto update = takeSettingsUpdate(ready)) $triggerEvent("lholo:settings", *update);
         if (auto update = takeTaskUpdate(ready)) $triggerEvent("lholo:tasks", *update);
-        if (auto update = takeMapArtUpdate(ready)) $triggerEvent("lholo:map-art", *update);
+        if (auto update = takeMapArtUpdate(ready || languageChanged)) $triggerEvent("lholo:map-art", *update);
         if (auto update = takePreviewUpdate(ready)) $triggerEvent("lholo:preview", *update);
         if (auto update = takeStructureWriteUpdate(ready)) $triggerEvent("lholo:write", *update);
         if (auto update = takeCaptureUpdate(ready)) {

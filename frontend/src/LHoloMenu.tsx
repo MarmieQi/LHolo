@@ -17,7 +17,9 @@ import type { MaterialsControls } from './application/useMaterials';
 import { WriteWorldPage } from './pages/WriteWorldPage';
 import type {StructureWriteControls} from './application/useStructureWrite';
 import { useMapArt } from './application/useMapArt';
+import { MapArtBlockModal } from './pages/create/MapArtBlockModal';
 import { MapArtCropModal } from './pages/create/MapArtCropModal';
+import { MapArtPaletteConfirmModal, MapArtPaletteModal } from './pages/create/MapArtPaletteModal';
 import { CreateStructurePage } from './pages/CreateStructurePage';
 import type { CaptureControls } from './application/useCapture';
 import { TasksPage } from './pages/TasksPage';
@@ -74,6 +76,7 @@ export function LHoloMenu({
     if (cropSource) return;
     materialsState.closeModal();
     experimental.closeModal();
+    mapArt.closePaletteModal();
     if (page === 'hotkeys' && next !== 'hotkeys') hotkeys.cancelCapture();
     setPage(next);
   };
@@ -133,5 +136,16 @@ export function LHoloMenu({
     <ExperimentalInfoModal labels={labels} experimental={experimental} />
     {cropSource && <MapArtCropModal key={cropSource.url} labels={labels} source={cropSource}
       busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
+    {!cropSource && mapArt.paletteOpen && !!mapArt.state?.palette.length && <MapArtPaletteModal
+      labels={labels} palette={mapArt.state.palette} disabled={!!mapArt.state.busy}
+      onPickBlock={mapArt.openBlockPicker} onRequestConfirm={mapArt.openConfirm} onClose={mapArt.closePaletteModal} />}
+    {!cropSource && mapArt.pickingColor && <MapArtBlockModal labels={labels} color={mapArt.pickingColor}
+      disabled={!!mapArt.state?.busy} canDisable={mapArt.enabledCount > 1}
+      onSelect={id => mapArt.selectBlock(mapArt.pickingColor!.rgb, id)}
+      onToggleDisabled={() => mapArt.toggleColor(mapArt.pickingColor!.rgb)}
+      onClose={mapArt.closeBlockPicker} />}
+    {!cropSource && mapArt.confirmAction && <MapArtPaletteConfirmModal labels={labels}
+      action={mapArt.confirmAction} disabled={!!mapArt.state?.busy}
+      onConfirm={mapArt.runConfirmedAction} onCancel={mapArt.closeConfirm} />}
   </div>;
 }

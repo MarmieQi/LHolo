@@ -615,7 +615,15 @@ click(labels['mapArt.tab']);
 const mapArtFacet = 'lholo.map-art.intent';
 const mapArtIntent = () => events.filter(args => args[0] === 'facet:request' && args[1] === mapArtFacet).at(-1)?.[3].request;
 const mapArtState = (changes = {}) => receive(JSON.stringify({
-  busy: false, palette: [{rgb: 0x0a2bc0, block: 'minecraft:blue_concrete'}], source: null, imageName: '', status: '', ...changes,
+  busy: false, palette: [
+    {rgb: 0x0a2bc0, block: 'minecraft:blue_concrete', name: '蓝色混凝土', disabled: false, blocks: [
+      {id: 'minecraft:blue_concrete', name: '蓝色混凝土'},
+      {id: 'minecraft:blue_wool', name: '蓝色羊毛'},
+    ]},
+    {rgb: 0x00bb32, block: 'minecraft:emerald_block', name: '绿宝石块', disabled: false, blocks: [
+      {id: 'minecraft:emerald_block', name: '绿宝石块'},
+    ]},
+  ], source: null, imageName: '', status: '', ...changes,
 }), 'lholo:map-art');
 assert.equal(mapArtIntent(), 'refresh');
 mapArtState();
@@ -631,10 +639,39 @@ assert.equal(buttonByLabel(labels['mapArt.export']).props.disabled, true);
 mapArtState({palette: [], status: 'mapArt.noColors'});
 assert.equal(buttonByLabel(labels['mapArt.open']).props.disabled, true);
 mapArtState();
-click(labels['mapArt.showPalette'].replace('%s', '1'));
+click(labels['mapArt.showPalette'].replace('%s', '2'));
+assert.equal(tree.root.findByProps({className: 'lholo-material-modal lholo-map-art-palette-modal'}).props.role, 'dialog');
 assert(tree.root.findAllByType('div').some(node => nodeText(node) === '#0A2BC0'));
-assert(tree.root.findAllByType('div').some(node => nodeText(node) === 'minecraft:blue_concrete'));
-click(labels['mapArt.hidePalette']);
+assert(tree.root.findAllByType('div').some(node => nodeText(node) === '蓝色混凝土'));
+assert(tree.root.findAllByProps({itemId: 'minecraft:blue_concrete'}).length > 0);
+assert.equal(nodeText(tree.root.findByProps({className: 'lholo-map-art-badge'})), '2');
+renderer.act(() => tree.root.findAllByProps({className: 'lholo-map-art-color is-selectable'})[0].props.onClick());
+assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-block-modal'}).props.role, 'dialog');
+click(labels['mapArt.disableColor']);
+assert.equal(mapArtIntent(), `toggle:${0x0a2bc0}`);
+click('蓝色羊毛');
+assert.equal(mapArtIntent(), `block:${0x0a2bc0}:minecraft:blue_wool`);
+assert.equal(tree.root.findAllByProps({className: 'lholo-modal lholo-map-art-block-modal'}).length, 0);
+mapArtState({palette: [
+  {rgb: 0x0a2bc0, block: 'minecraft:blue_wool', name: '蓝色羊毛', disabled: true, blocks: [
+    {id: 'minecraft:blue_concrete', name: '蓝色混凝土'},
+    {id: 'minecraft:blue_wool', name: '蓝色羊毛'},
+  ]},
+  {rgb: 0x00bb32, block: 'minecraft:emerald_block', name: '绿宝石块', disabled: false, blocks: [
+    {id: 'minecraft:emerald_block', name: '绿宝石块'},
+  ]},
+]});
+assert(nodeText(tree.root).includes('共 2 种颜色，已启用 1 种，已禁用 1 种'));
+click(labels['mapArt.enableAll']);
+click(labels['tasks.confirm']);
+assert.equal(mapArtIntent(), 'enableAll');
+click(labels['mapArt.resetPalette']);
+click(labels['tasks.confirm']);
+assert.equal(mapArtIntent(), 'resetPalette');
+mapArtState();
+renderer.act(() => tree.root.findByProps({className: 'lholo-material-modal lholo-map-art-palette-modal'})
+  .findByProps({className: 'lholo-close-button'}).props.onClick());
+assert.equal(tree.root.findAllByProps({className: 'lholo-material-modal lholo-map-art-palette-modal'}).length, 0);
 click(labels['mapArt.open']);
 assert.equal(mapArtIntent(), 'open');
 const mapArtSource = {url: 'ui://./hbui/lholo-map-art-source-1.png', width: 1000, height: 2000, imageName: 'color.png'};

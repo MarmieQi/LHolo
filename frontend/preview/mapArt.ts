@@ -28,13 +28,30 @@ function sampleSource() {
 
 export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
   let state: MapArtState = {busy: false, palette: [
-    {rgb: 0x1a1a1a, block: 'minecraft:black_concrete'},
-    {rgb: 0x43565c, block: 'minecraft:gray_terracotta'},
-    {rgb: 0x54738e, block: 'minecraft:light_blue_terracotta'},
-    {rgb: 0x729494, block: 'minecraft:cyan_terracotta'},
-    {rgb: 0x9b3631, block: 'minecraft:red_concrete'},
-    {rgb: 0xd1c6ae, block: 'minecraft:white_terracotta'},
-    {rgb: 0xdfae74, block: 'minecraft:yellow_terracotta'},
+    {rgb: 0x1a1a1a, block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
+      {id: 'minecraft:black_concrete', name: '黑色混凝土'},
+      {id: 'minecraft:black_wool', name: '黑色羊毛'},
+      {id: 'minecraft:obsidian', name: '黑曜石'},
+    ]},
+    {rgb: 0x43565c, block: 'minecraft:gray_terracotta', name: '灰色陶瓦', blocks: [
+      {id: 'minecraft:gray_terracotta', name: '灰色陶瓦'},
+    ]},
+    {rgb: 0x54738e, block: 'minecraft:light_blue_terracotta', name: '淡蓝色陶瓦', blocks: [
+      {id: 'minecraft:light_blue_terracotta', name: '淡蓝色陶瓦'},
+    ]},
+    {rgb: 0x729494, block: 'minecraft:cyan_terracotta', name: '青色陶瓦', blocks: [
+      {id: 'minecraft:cyan_terracotta', name: '青色陶瓦'},
+    ]},
+    {rgb: 0x9b3631, block: 'minecraft:red_concrete', name: '红色混凝土', blocks: [
+      {id: 'minecraft:red_concrete', name: '红色混凝土'},
+      {id: 'minecraft:red_wool', name: '红色羊毛'},
+    ]},
+    {rgb: 0xd1c6ae, block: 'minecraft:white_terracotta', name: '白色陶瓦', blocks: [
+      {id: 'minecraft:white_terracotta', name: '白色陶瓦'},
+    ]},
+    {rgb: 0xdfae74, block: 'minecraft:yellow_terracotta', name: '黄色陶瓦', blocks: [
+      {id: 'minecraft:yellow_terracotta', name: '黄色陶瓦'},
+    ]},
   ], status: '', imageName: '', source: null};
   const image = sampleSource();
 
@@ -46,6 +63,32 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
       if (action.startsWith('crop:') && state.source)
         state = {...state, imageName: state.source.imageName, source: null};
       if (action === 'cancelCrop') state = {...state, source: null};
+      if (action.startsWith('block:')) {
+        const rest = action.slice(6);
+        const sep = rest.indexOf(':');
+        const rgb = Number(rest.slice(0, sep));
+        const blockId = rest.slice(sep + 1);
+        state = {...state, palette: state.palette.map(item => {
+          if (item.rgb !== rgb) return item;
+          const next = item.blocks.find(b => b.id === blockId);
+          return next ? {...item, block: next.id, name: next.name} : item;
+        })};
+      }
+      if (action.startsWith('toggle:')) {
+        const rgb = Number(action.slice(7));
+        const enabled = state.palette.filter(item => !item.disabled).length;
+        state = {...state, palette: state.palette.map(item => {
+          if (item.rgb !== rgb) return item;
+          if (!item.disabled && enabled <= 1) return item;
+          return {...item, disabled: !item.disabled};
+        })};
+      }
+      if (action === 'enableAll')
+        state = {...state, palette: state.palette.map(item => ({...item, disabled: false}))};
+      if (action === 'resetPalette')
+        state = {...state, palette: state.palette.map(item => ({
+          ...item, disabled: false, block: item.blocks[0].id, name: item.blocks[0].name,
+        }))};
       if (action === 'export') notice('开发预览：已模拟导出，未生成结构文件。');
       queueMicrotask(() => publish(state));
     },
