@@ -613,7 +613,7 @@ click(labels['mapArt.tab']);
 const mapArtFacet = 'lholo.map-art.intent';
 const mapArtIntent = () => events.filter(args => args[0] === 'facet:request' && args[1] === mapArtFacet).at(-1)?.[3].request;
 const mapArtState = (changes = {}) => receive(JSON.stringify({
-  busy: false, mapsX: 1, mapsZ: 1, mapGridLimit: 8, dither: 0, resample: 0, mode: 0, maxHeight: 128, heightRange: [3, 320], palette: [
+  busy: false, mapsX: 1, mapsZ: 1, mapGridLimit: 8, dither: 3, resample: 1, mode: 0, maxHeight: 128, heightRange: [3, 320], palette: [
     {rgb: 0x0a2bc0, block: 'minecraft:blue_concrete', name: '蓝色混凝土', disabled: false, blocks: [
       {id: 'minecraft:blue_concrete', name: '蓝色混凝土'},
       {id: 'minecraft:blue_wool', name: '蓝色羊毛'},
@@ -758,13 +758,13 @@ renderer.act(() => tree.root.findByProps({className: 'lholo-modal lholo-map-art-
   .findByProps({className: 'lholo-close-button'}).props.onClick());
 assert.equal(tree.root.findAllByProps({className: 'lholo-modal lholo-map-art-crop-modal lholo-map-art-preview-modal'}).length, 0);
 assert(!buttonByLabel(labels['preview.open']));
-click(labels['mapArt.ditherNone']);
+click(labels['mapArt.ditherDbs']);
 click(labels['mapArt.ditherFloydSteinberg']);
 assert.equal(mapArtIntent(), 'dither:1');
-click(labels['mapArt.resampleArea']);
 click(labels['mapArt.resamplePerceptual']);
-assert.equal(mapArtIntent(), 'resample:1');
-assert(nodeText(tree.root).includes(labels['mapArt.ditherNoneHint']));
+click(labels['mapArt.resampleArea']);
+assert.equal(mapArtIntent(), 'resample:0');
+assert(nodeText(tree.root).includes(labels['mapArt.ditherDbsHint']));
 renderer.act(() => tree.root.findAllByProps({className: 'lholo-map-art-help-btn'})[0].props.onClick());
 assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-info-modal'}).props.role, 'dialog');
 assert(nodeText(tree.root).includes(labels['mapArt.ditherDbsHint']));
@@ -783,10 +783,10 @@ const stairPalette = [
     {id: 'minecraft:emerald_block', name: '绿宝石块'},
   ]},
 ];
-const stairState = (changes = {}) => mapArtState({mode: 1, mapGridLimit: 4, dither: 1, palette: stairPalette, ...changes});
+const stairState = (changes = {}) => mapArtState({mode: 1, palette: stairPalette, ...changes});
 stairState();
 assert(nodeText(tree.root).includes(labels['mapArt.maxHeight']));
-assert(buttonByLabel(labels['mapArt.ditherFloydSteinberg']));
+assert(buttonByLabel(labels['mapArt.ditherDbs']));
 assert.equal(inputs()[0].props.value, '128');
 editCoordinate(0, '321');
 renderer.act(() => inputs()[0].props.onBlur());
@@ -796,9 +796,9 @@ editCoordinate(0, '320');
 renderer.act(() => inputs()[0].props.onBlur());
 assert.equal(mapArtIntent(), 'height:320');
 stairState({maxHeight: 320});
-click(labels['mapArt.ditherFloydSteinberg']);
 click(labels['mapArt.ditherDbs']);
-assert.equal(mapArtIntent(), 'dither:3');
+click(labels['mapArt.ditherAtkinson']);
+assert.equal(mapArtIntent(), 'dither:2');
 click(labels['mapArt.stairPalette'].replace('%s', '6'));
 assert.equal(tree.root.findAllByProps({className: 'lholo-map-art-swatch is-stair'}).length, 2);
 assert.equal(tree.root.findAllByProps({className: 'lholo-map-art-swatch-shade'}).length, 6);
@@ -812,7 +812,7 @@ assert.equal(mapArtIntent(), `block:${0x0a2bc0}:minecraft:blue_wool`);
 renderer.act(() => tree.root.findByProps({className: 'lholo-material-modal lholo-map-art-palette-modal'})
   .findByProps({className: 'lholo-close-button'}).props.onClick());
 const mapSizeButtons = root => root.findAllByType('button').filter(button => button.props.className?.includes('lholo-stepper-button'));
-stairState({maxHeight: 257, mapsX: 4});
+stairState({maxHeight: 159, heightRange: [3, 159], mapsX: 8, mapsZ: 8});
 assert(mapSizeButtons(tree.root)[1].props.disabled, 'The 3D limit is enforced by the size control');
 stairState({maxHeight: 257});
 renderer.act(() => mapSizeButtons(tree.root)[1].props.onClick());

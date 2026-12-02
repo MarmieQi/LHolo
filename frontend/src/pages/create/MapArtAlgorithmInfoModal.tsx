@@ -5,7 +5,7 @@ import { NativeInteractive, NativeScrollView } from '../../platform/native';
 
 export type MapArtAlgorithmKind = 'dither' | 'resample';
 
-export interface MapArtAlgorithmOption {
+interface MapArtAlgorithmOption {
   readonly labelKey: string;
   readonly hintKey: string;
 }

@@ -78,12 +78,12 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
         flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
         const sameSize = state.mapsX === stair.mapsX && state.mapsZ === stair.mapsZ;
         const limit = stairMaxHeight(stair.mapsX, stair.mapsZ);
-        state = {...state, ...stair, mode: 1, mapGridLimit: 8, heightRange: [3, limit], maxHeight: Math.min(state.maxHeight, limit),
+        state = {...state, ...stair, mode: 1, heightRange: [3, limit], maxHeight: Math.min(state.maxHeight, limit),
           imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
       } else if (action === 'mode:0' && state.mode === 1) {
         stair = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
         const sameSize = state.mapsX === flat.mapsX && state.mapsZ === flat.mapsZ;
-        state = {...state, ...flat, mode: 0, mapGridLimit: 8,
+        state = {...state, ...flat, mode: 0,
           imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
       }
       if (action.startsWith('height:') && state.mode === 1) {

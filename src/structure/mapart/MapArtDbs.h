@@ -5,8 +5,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cmath>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace lholo::structure::mapart {

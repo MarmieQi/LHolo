@@ -41,7 +41,7 @@ struct SelectedImage {
     MapArtImage source;
     MapArtCrop crop;
     MapPixels pixels;
-    std::shared_ptr<MapArtResult const> art;
+    MapArtResult art;
     std::string name;
     std::shared_ptr<std::string const> previewPng;
     std::string previewUrl;
@@ -79,7 +79,6 @@ std::string published;
 auto& currentMaps() { return stairMode ? stairMaps : flatMaps; }
 auto& currentDither() { return stairMode ? stairDither : flatDither; }
 
-int mapGridLimit() { return stairMode ? kStairMaxMapGridSide : kMaxMapGridSide; }
 int currentMaxHeightLimit() { return stairMaxHeightForGrid(stairMaps[0], stairMaps[1]); }
 
 std::filesystem::path paletteConfigPath() {
@@ -135,10 +134,11 @@ void generateImage(ReadPixels readPixels, std::string name, MapArtImage source, 
             auto pixels = readPixels();
             auto art = stair ? makeStairMapArt(pixels, stairColors, height, dither) : makeFlatMapArt(pixels, flatColors, dither);
             auto png = encodeMapArtPreview(art.preview);
+            art.preview = {};
             auto previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
             auto url = previewPng ? makePreviewUrl(revision) : std::string{};
             return ImageWorkResult{{}, SelectedImage{
-                std::move(source), crop, std::move(pixels), std::make_shared<MapArtResult const>(std::move(art)),
+                std::move(source), crop, std::move(pixels), std::move(art),
                 std::move(name), std::move(previewPng), std::move(url)}};
         });
 }
@@ -218,7 +218,7 @@ bool queueMapArtIntent(std::string_view request) {
             request.remove_prefix(field.size() + (end != std::string_view::npos));
         }
         auto const& image = cropSource->image;
-        if (nextMapsX < 1 || nextMapsX > mapGridLimit() || nextMapsZ < 1 || nextMapsZ > mapGridLimit()
+        if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide
             || crop.width <= 0 || crop.height <= 0 || crop.x < 0 || crop.y < 0
             || crop.x > image.width - crop.width || crop.y > image.height - crop.height)
             return false;
@@ -237,7 +237,7 @@ bool queueMapArtIntent(std::string_view request) {
             if (parsed.ec != std::errc{} || parsed.ptr != field.data() + field.size()) return false;
             request.remove_prefix(field.size() + (end != std::string_view::npos));
         }
-        if (nextMapsX < 1 || nextMapsX > mapGridLimit() || nextMapsZ < 1 || nextMapsZ > mapGridLimit()) return false;
+        if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide) return false;
         requestedMaps = {nextMapsX, nextMapsZ};
         pending = Action::SetSize;
     } else if (request.starts_with("dither:") && !cropSource) {
@@ -331,7 +331,7 @@ void processMapArtActions() {
                         return openImage(path, revision);
                     });
                 } else {
-                    auto const& art = *selected->art;
+                    auto const& art = selected->art;
                     auto const saved = structure::capture::exportIndexedMcstructure(art.size, art.palette, art.indices, *selection->path);
                     status = saved ? "mapArt.saved" : "mapArt.writeFailed";
                 }
@@ -449,7 +449,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     auto const [mapsX, mapsZ] = currentMaps();
     auto state = json{
         {"busy", busy()}, {"paletteSize", palette.size()},
-        {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"mapGridLimit", mapGridLimit()},
+        {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"mapGridLimit", kMaxMapGridSide},
         {"dither", static_cast<int>(currentDither())}, {"resample", static_cast<int>(resample)},
         {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, currentMaxHeightLimit()}},
         {"status", status},

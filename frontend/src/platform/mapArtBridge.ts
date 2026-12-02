@@ -16,7 +16,7 @@ export type MapArtAction =
   | `block:${number}:${string}`
   | `toggle:${number}`;
 
-export interface MapArtBlockOption {
+interface MapArtBlockOption {
   id: string;
   name: string;
 }

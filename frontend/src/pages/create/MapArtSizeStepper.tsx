@@ -1,7 +1,7 @@
 import React from 'react';
 import { LHoloStepButton } from '../../components/LHoloControls';
 
-export const kMapSide = 128;
+const kMapSide = 128;
 
 export function formatMapSizeHint(template: string, mapsX: number, mapsZ: number): string {
   const values = [String(mapsX), String(mapsZ), String(mapsX * kMapSide), String(mapsZ * kMapSide)];

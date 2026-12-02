@@ -11,7 +11,6 @@ namespace lholo::structure::mapart {
 inline constexpr int kStairDefaultHeight = 128;
 inline constexpr int kStairMinHeight = 3;
 inline constexpr int kStairMaxHeight = 320;
-inline constexpr int kStairMaxMapGridSide = kMaxMapGridSide;
 
 inline int stairMaxHeightForGrid(int mapsX, int mapsZ) {
     constexpr std::size_t kMaxCells = (kMaximumMcstructureFileSize - 1024) / sizeof(int);
