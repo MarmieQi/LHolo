@@ -56,12 +56,12 @@ export function MapArtPaletteModal({labels, palette, disabled, stairMode, onPick
           <LHoloButton
             label={labels['mapArt.enableAll']}
             disabled={disabled || disabledCount === 0}
-            onClick={() => onRequestConfirm('enableAll')}
+            onClick={() => onRequestConfirm({ kind: 'enableAll' })}
           />
           <LHoloButton
             label={labels['mapArt.resetPalette']}
             disabled={disabled || !hasCustomizations}
-            onClick={() => onRequestConfirm('resetPalette')}
+            onClick={() => onRequestConfirm({ kind: 'resetPalette' })}
           />
         </div>
       </div>
@@ -100,8 +100,12 @@ export function MapArtPaletteConfirmModal({labels, action, disabled, onConfirm, 
   onConfirm(): void;
   onCancel(): void;
 }) {
-  const title = labels[action === 'enableAll' ? 'mapArt.enableAll' : 'mapArt.resetPalette'];
-  const prompt = labels[action === 'enableAll' ? 'mapArt.enableAllPrompt' : 'mapArt.resetPalettePrompt'];
+  const title = action.kind === 'disableColor'
+    ? labels['mapArt.disableColor']
+    : labels[action.kind === 'enableAll' ? 'mapArt.enableAll' : 'mapArt.resetPalette'];
+  const prompt = action.kind === 'disableColor'
+    ? labels['mapArt.disableColorPrompt'].replace('%s', action.name)
+    : labels[action.kind === 'enableAll' ? 'mapArt.enableAllPrompt' : 'mapArt.resetPalettePrompt'];
   return <div className="lholo-modal-backdrop" onClick={onCancel}>
     <div className="lholo-modal" role="dialog" aria-modal="true" aria-label={title}
       style={{ width: '30rem', maxWidth: '90vw' }} onClick={e => e.stopPropagation?.()}>

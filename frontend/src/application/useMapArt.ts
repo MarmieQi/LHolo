@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { MapArtAlgorithmKind } from '../pages/create/MapArtAlgorithmInfoModal';
 import { mapArtBridge, type MapArtState } from '../platform/mapArtBridge';
 
-export type PaletteConfirmAction = 'enableAll' | 'resetPalette';
+export type PaletteConfirmAction =
+  | { kind: 'enableAll' }
+  | { kind: 'resetPalette' }
+  | { kind: 'disableColor'; rgb: number; name: string };
 
 export function useMapArt(enabled: boolean) {
   const [state, setState] = useState<MapArtState>();
@@ -51,7 +54,8 @@ export function useMapArt(enabled: boolean) {
   const closeConfirm = useCallback(() => setConfirmAction(null), []);
   const runConfirmedAction = useCallback(() => {
     if (!confirmAction) return;
-    mapArtBridge.submit(confirmAction);
+    if (confirmAction.kind === 'disableColor') mapArtBridge.submit(`toggle:${confirmAction.rgb}`);
+    else mapArtBridge.submit(confirmAction.kind);
     setConfirmAction(null);
   }, [confirmAction]);
   return {

@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "Could not read this PNG or JPEG image.",
   "mapArt.saved": "Structure exported.",
   "mapArt.disableColor": "Disable",
+  "mapArt.disableColorPrompt": "Disable the color for \"%s\"? It will no longer be used when generating map art.",
   "mapArt.enableColor": "Enable",
   "mapArt.paletteSummary": "%s colors total, %s enabled, %s disabled",
   "mapArt.enableAll": "Enable All",

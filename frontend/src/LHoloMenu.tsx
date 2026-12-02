@@ -149,7 +149,11 @@ export function LHoloMenu({
     {!cropSource && mapArt.pickingColor && <MapArtBlockModal labels={labels} color={mapArt.pickingColor}
       stairMode={mapArt.state?.mode === 1} disabled={!!mapArt.state?.busy} canDisable={mapArt.enabledCount > 1}
       onSelect={id => mapArt.selectBlock(mapArt.pickingColor!.rgb, id)}
-      onToggleDisabled={() => mapArt.toggleColor(mapArt.pickingColor!.rgb)}
+      onToggleDisabled={() => {
+        const color = mapArt.pickingColor!;
+        if (color.disabled) mapArt.toggleColor(color.rgb);
+        else mapArt.openConfirm({ kind: 'disableColor', rgb: color.rgb, name: color.name });
+      }}
       onClose={mapArt.closeBlockPicker} />}
     {!cropSource && mapArt.algorithmInfo && <MapArtAlgorithmInfoModal labels={labels}
       kind={mapArt.algorithmInfo} onClose={mapArt.closeAlgorithmInfo} />}

@@ -644,6 +644,8 @@ assert.equal(nodeText(tree.root.findByProps({className: 'lholo-map-art-badge'}))
 renderer.act(() => tree.root.findAllByProps({className: 'lholo-map-art-color is-selectable'})[0].props.onClick());
 assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-block-modal'}).props.role, 'dialog');
 click(labels['mapArt.disableColor']);
+assert(nodeText(tree.root).includes(labels['mapArt.disableColorPrompt'].replace('%s', '蓝色混凝土')));
+click(labels['tasks.confirm']);
 assert.equal(mapArtIntent(), `toggle:${0x0a2bc0}`);
 click('蓝色羊毛');
 assert.equal(mapArtIntent(), `block:${0x0a2bc0}:minecraft:blue_wool`);
@@ -658,6 +660,11 @@ mapArtState({palette: [
   ]},
 ]});
 assert(nodeText(tree.root).includes('共 2 种颜色，已启用 1 种，已禁用 1 种'));
+renderer.act(() => tree.root.findAllByProps({className: 'lholo-map-art-color is-selectable'})[0].props.onClick());
+click(labels['mapArt.enableColor']);
+assert.equal(mapArtIntent(), `toggle:${0x0a2bc0}`, 'Enabling a disabled color does not require confirmation');
+renderer.act(() => tree.root.findByProps({className: 'lholo-modal lholo-map-art-block-modal'})
+  .findByProps({className: 'lholo-close-button'}).props.onClick());
 click(labels['mapArt.enableAll']);
 click(labels['tasks.confirm']);
 assert.equal(mapArtIntent(), 'enableAll');
@@ -806,6 +813,7 @@ assert(buttonByLabel(labels['mapArt.resetPalette']));
 renderer.act(() => tree.root.findAllByProps({className: 'lholo-map-art-color is-selectable'})[0].props.onClick());
 assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-block-modal'}).props.role, 'dialog');
 click(labels['mapArt.disableColor']);
+click(labels['tasks.confirm']);
 assert.equal(mapArtIntent(), `toggle:${0x0a2bc0}`);
 click('蓝色羊毛');
 assert.equal(mapArtIntent(), `block:${0x0a2bc0}:minecraft:blue_wool`);

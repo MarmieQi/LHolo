@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "無法讀取這張 PNG 或 JPEG 圖片。",
   "mapArt.saved": "結構已匯出。",
   "mapArt.disableColor": "停用顏色",
+  "mapArt.disableColorPrompt": "確定要停用「%s」對應的顏色嗎？停用後生成地圖畫時將不再使用該顏色。",
   "mapArt.enableColor": "啟用顏色",
   "mapArt.paletteSummary": "共 %s 種顏色，已啟用 %s 種，已停用 %s 種",
   "mapArt.enableAll": "取消全部停用",

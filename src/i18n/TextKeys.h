@@ -171,6 +171,7 @@
     LHOLO_TEXT_KEY("mapArt.imageFailed", MapArtImageFailed, "")            \
     LHOLO_TEXT_KEY("mapArt.saved", MapArtSaved, "")            \
     LHOLO_TEXT_KEY("mapArt.disableColor", MapArtDisableColor, "") \
+    LHOLO_TEXT_KEY("mapArt.disableColorPrompt", MapArtDisableColorPrompt, "") \
     LHOLO_TEXT_KEY("mapArt.enableColor", MapArtEnableColor, "") \
     LHOLO_TEXT_KEY("mapArt.paletteSummary", MapArtPaletteSummary, "") \
     LHOLO_TEXT_KEY("mapArt.enableAll", MapArtEnableAll, "") \

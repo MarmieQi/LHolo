@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "Não foi possível ler esta imagem PNG ou JPEG.",
   "mapArt.saved": "Estrutura exportada.",
   "mapArt.disableColor": "Desativar",
+  "mapArt.disableColorPrompt": "Desativar a cor de \"%s\"? Ela não será mais usada ao gerar arte de mapa.",
   "mapArt.enableColor": "Ativar",
   "mapArt.paletteSummary": "%s cores no total, %s ativas, %s desativadas",
   "mapArt.enableAll": "Ativar todas",

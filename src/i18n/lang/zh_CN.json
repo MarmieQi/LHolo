@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "无法读取这张 PNG 或 JPEG 图片。",
   "mapArt.saved": "结构已导出。",
   "mapArt.disableColor": "禁用颜色",
+  "mapArt.disableColorPrompt": "确定要禁用「%s」对应的颜色吗？禁用后生成地图画时将不再使用该颜色。",
   "mapArt.enableColor": "启用颜色",
   "mapArt.paletteSummary": "共 %s 种颜色，已启用 %s 种，已禁用 %s 种",
   "mapArt.enableAll": "取消全部禁用",

@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "Не удалось прочитать изображение PNG или JPEG.",
   "mapArt.saved": "Структура экспортирована.",
   "mapArt.disableColor": "Отключить",
+  "mapArt.disableColorPrompt": "Отключить цвет для «%s»? Он больше не будет использоваться при создании карт-арта.",
   "mapArt.enableColor": "Включить",
   "mapArt.paletteSummary": "Всего цветов: %s, активно: %s, отключено: %s",
   "mapArt.enableAll": "Включить все",

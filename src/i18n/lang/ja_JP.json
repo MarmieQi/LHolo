@@ -141,6 +141,7 @@
   "mapArt.imageFailed": "この PNG または JPEG 画像を読み込めませんでした。",
   "mapArt.saved": "構造物をエクスポートしました。",
   "mapArt.disableColor": "無効化",
+  "mapArt.disableColorPrompt": "「%s」に対応する色を無効にしますか？無効にすると地図アート生成時に使用されなくなります。",
   "mapArt.enableColor": "有効化",
   "mapArt.paletteSummary": "全 %s 色（有効 %s・無効 %s）",
   "mapArt.enableAll": "すべて有効化",
