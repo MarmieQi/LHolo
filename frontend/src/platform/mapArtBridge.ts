@@ -8,7 +8,10 @@ export type MapArtAction =
   | 'enableAll'
   | 'resetPalette'
   | `size:${number}:${number}`
+  | `mode:${number}`
+  | `height:${number}`
   | `dither:${number}`
+  | `resample:${number}`
   | `crop:${number}:${number}:${number}:${number}:${number}:${number}`
   | `block:${number}:${string}`
   | `toggle:${number}`;
@@ -20,6 +23,7 @@ export interface MapArtBlockOption {
 
 export interface MapArtColor {
   rgb: number;
+  shades?: readonly [number, number, number];
   block: string;
   name: string;
   blocks: readonly MapArtBlockOption[];
@@ -37,7 +41,12 @@ export interface MapArtState {
   busy: boolean;
   mapsX: number;
   mapsZ: number;
+  mapGridLimit: number;
+  mode: 0 | 1;
+  maxHeight: number;
+  heightRange: readonly [number, number];
   dither: number;
+  resample: number;
   palette: readonly MapArtColor[];
   status: string;
   imageName: string;

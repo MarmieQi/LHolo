@@ -43,7 +43,7 @@ export function CreateStructurePage({ labels, capture, preview, initialTab = 'wo
         <div className="lholo-tab-content">
           {tab === 'world' && <WorldSelection labels={labels} capture={capture} preview={preview} />}
           {tab === 'custom' && <CustomStructurePanel labels={labels} capture={capture} preview={preview} editor={custom} />}
-          {tab === 'mapArt' && <MapArtPanel labels={labels} mapArt={mapArt} preview={preview} worldAvailable={!!capture.state?.worldAvailable} />}
+          {tab === 'mapArt' && <MapArtPanel labels={labels} mapArt={mapArt} />}
         </div>
       </>}
     </div>

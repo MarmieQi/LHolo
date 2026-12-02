@@ -5,11 +5,12 @@ import type { MapArtAction, MapArtSource } from '../../platform/mapArtBridge';
 import { centeredCropArea, MapArtCrop, type CropArea } from './MapArtCrop';
 import { formatMapSizeHint, MapArtSizeStepper } from './MapArtSizeStepper';
 
-export function MapArtCropModal({labels, source, initialMapsX, initialMapsZ, busy, submit}: {
+export function MapArtCropModal({labels, source, initialMapsX, initialMapsZ, maxSide, busy, submit}: {
   labels: MenuLabels;
   source: MapArtSource;
   initialMapsX: number;
   initialMapsZ: number;
+  maxSide: number;
   busy: boolean;
   submit(action: MapArtAction): void;
 }) {
@@ -33,14 +34,14 @@ export function MapArtCropModal({labels, source, initialMapsX, initialMapsZ, bus
           <div className="lholo-muted lholo-map-art-file-name">{source.imageName}</div>
         </div>
         <div className="lholo-map-art-crop-header-right">
-          <MapArtSizeStepper mapsX={mapsX} mapsZ={mapsZ} disabled={busy || dragging} onChange={changeSize} />
+          <MapArtSizeStepper mapsX={mapsX} mapsZ={mapsZ} maxSide={maxSide} disabled={busy || dragging} onChange={changeSize} />
           <div className="lholo-muted lholo-map-art-crop-size-hint">
             {formatMapSizeHint(labels['mapArt.mapSizeHint'], mapsX, mapsZ)}
           </div>
         </div>
       </div>
       <MapArtCrop source={source} label={labels['mapArt.source']} enabled={!busy}
-        area={area} mapsX={mapsX} mapsZ={mapsZ} scale={scale} onScale={setScale} onCrop={setArea} onDragging={setDragging} />
+        mapsX={mapsX} mapsZ={mapsZ} onScale={setScale} onCrop={setArea} onDragging={setDragging} />
       <div className="lholo-map-art-crop-footer">
         <div className="lholo-muted">{labels['mapArt.cropHelp']}</div>
         <div className="lholo-map-art-crop-actions">

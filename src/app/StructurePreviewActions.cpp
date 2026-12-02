@@ -3,9 +3,7 @@
 #include "structure/StructureFileLoader.h"
 #include "structure/StructurePaths.h"
 #include "structure/capture/CapturePreviewBuilder.h"
-#include "structure/mapart/MapArtPreviewBuilder.h"
 #include "ui/preview/StructurePreviewScene.h"
-#include "oreui/MapArtBindings.h"
 #include "oreui/OreUiScreen.h"
 #include "i18n/Translator.h"
 #include <mutex>
@@ -57,25 +55,6 @@ void processStructurePreviewActions() {
     if (!pending) return;
     auto request = std::move(*std::exchange(pending, {}));
     status = {request.id, false, i18n::tr(i18n::TextKey::PreviewUnavailable)};
-
-    if (request.source == PreviewSourceKind::MapArt) {
-        auto current = oreui::currentMapArtForPreview();
-        if (!current) return;
-        auto built = structure::mapart::buildMapArtPreview(current->first);
-        if (!built.loaded) {
-            if (!built.error.empty()) status.error = std::move(built.error);
-            return;
-        }
-        auto const title = current->second.empty() ? i18n::tr(i18n::TextKey::MapArtTab) : current->second;
-        if (!ui::preview::requestStructurePreviewScene(request.id, title, request.frame)) return;
-        ui::preview::completeStructurePreviewRead(request.id, std::move(built.loaded), {});
-        returnPage = oreui::MenuEntryPage::CreateMapArt;
-        savedCustomDraft.reset();
-        status.accepted = true; status.error.clear();
-        structure::resetHotkeyState();
-        oreui::requestMenuClose();
-        return;
-    }
 
     if (request.source == PreviewSourceKind::CaptureWorld || request.source == PreviewSourceKind::CaptureCustom) {
         if (request.source == PreviewSourceKind::CaptureWorld) {

@@ -4,10 +4,12 @@ import { LHoloItemIcon } from '../../components/LHoloItemIcon';
 import type { MenuLabels } from '../../platform/bridge';
 import type { MapArtColor } from '../../platform/mapArtBridge';
 import { NativeInteractive, NativeScrollView } from '../../platform/native';
+import { MapArtColorSwatch } from './MapArtPaletteModal';
 
-export function MapArtBlockModal({labels, color, disabled, canDisable, onSelect, onToggleDisabled, onClose}: {
+export function MapArtBlockModal({labels, color, stairMode, disabled, canDisable, onSelect, onToggleDisabled, onClose}: {
   labels: MenuLabels;
   color: MapArtColor;
+  stairMode: boolean;
   disabled: boolean;
   canDisable: boolean;
   onSelect(blockId: string): void;
@@ -20,7 +22,7 @@ export function MapArtBlockModal({labels, color, disabled, canDisable, onSelect,
     <div className="lholo-modal lholo-map-art-block-modal" role="dialog" aria-modal="true" aria-label={hex}>
       <div className="lholo-map-art-block-modal-header">
         <div className="lholo-map-art-block-modal-title">
-          <span className="lholo-map-art-swatch" style={{backgroundColor: hex}} />
+          <MapArtColorSwatch rgb={color.rgb} shades={color.shades} stairMode={stairMode} />
           <div className="lholo-modal-title">{hex}</div>
         </div>
         <div className="lholo-map-art-block-modal-actions">

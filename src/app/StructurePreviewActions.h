@@ -6,7 +6,7 @@
 #include "structure/capture/StructureCapture.h"
 #include "ui/preview/StructurePreviewFrame.h"
 namespace lholo::app {
-enum class PreviewSourceKind { TaskFile, CaptureWorld, CaptureCustom, MapArt };
+enum class PreviewSourceKind { TaskFile, CaptureWorld, CaptureCustom };
 struct StructurePreviewIntent {
     std::uint64_t id{}, revision{};
     PreviewSourceKind source{PreviewSourceKind::TaskFile};

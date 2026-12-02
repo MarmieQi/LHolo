@@ -6,10 +6,30 @@ import type { MenuLabels } from '../../platform/bridge';
 import type { MapArtColor } from '../../platform/mapArtBridge';
 import { NativeInteractive, NativeScrollView } from '../../platform/native';
 
-export function MapArtPaletteModal({labels, palette, disabled, onPickBlock, onRequestConfirm, onClose}: {
+function toHex(rgb: number) {
+  return '#' + rgb.toString(16).padStart(6, '0').toUpperCase();
+}
+
+export function MapArtColorSwatch({rgb, shades, stairMode}: {
+  rgb: number;
+  shades?: readonly [number, number, number];
+  stairMode: boolean;
+}) {
+  if (stairMode && shades) {
+    return <div className="lholo-map-art-swatch is-stair">
+      {shades.map((shade, index) => (
+        <div key={index} className="lholo-map-art-swatch-shade" style={{backgroundColor: toHex(shade)}} />
+      ))}
+    </div>;
+  }
+  return <span className="lholo-map-art-swatch" style={{backgroundColor: toHex(rgb)}} />;
+}
+
+export function MapArtPaletteModal({labels, palette, disabled, stairMode, onPickBlock, onRequestConfirm, onClose}: {
   labels: MenuLabels;
   palette: readonly MapArtColor[];
   disabled: boolean;
+  stairMode: boolean;
   onPickBlock(rgb: number): void;
   onRequestConfirm(action: PaletteConfirmAction): void;
   onClose(): void;
@@ -48,14 +68,13 @@ export function MapArtPaletteModal({labels, palette, disabled, onPickBlock, onRe
       <div className="lholo-map-art-palette-viewport">
         <NativeScrollView>
           <div className="lholo-map-art-palette">
-            {palette.map(({rgb, block, name, blocks, disabled: colorDisabled}) => {
-              const hex = '#' + rgb.toString(16).padStart(6, '0').toUpperCase();
+            {palette.map(({rgb, shades, block, name, blocks, disabled: colorDisabled}) => {
+              const hex = toHex(rgb);
               return <div className="lholo-map-art-cell" key={rgb}>
                 <NativeInteractive label={`${hex} ${name}`} disabled={disabled}
-                  className="lholo-map-art-color is-selectable"
-                  onClick={() => onPickBlock(rgb)}>
+                  className="lholo-map-art-color is-selectable" onClick={() => onPickBlock(rgb)}>
                   {blocks.length > 1 && <span className="lholo-map-art-badge">{blocks.length}</span>}
-                  <span className="lholo-map-art-swatch" style={{backgroundColor: hex}} />
+                  <MapArtColorSwatch rgb={rgb} shades={shades} stairMode={stairMode} />
                   <div className="lholo-map-art-color-label">
                     <div className="lholo-map-art-hex">{hex}</div>
                     <div className="lholo-map-art-block">

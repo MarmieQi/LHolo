@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { MapArtAlgorithmKind } from '../pages/create/MapArtAlgorithmInfoModal';
 import { mapArtBridge, type MapArtState } from '../platform/mapArtBridge';
 
 export type PaletteConfirmAction = 'enableAll' | 'resetPalette';
@@ -7,12 +8,14 @@ export function useMapArt(enabled: boolean) {
   const [state, setState] = useState<MapArtState>();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mapPreviewOpen, setMapPreviewOpen] = useState(false);
+  const [algorithmInfo, setAlgorithmInfo] = useState<MapArtAlgorithmKind | null>(null);
   const [pickingRgb, setPickingRgb] = useState<number | null>(null);
   const [confirmAction, setConfirmAction] = useState<PaletteConfirmAction | null>(null);
   useEffect(() => {
     if (!enabled) {
       setPaletteOpen(false);
       setMapPreviewOpen(false);
+      setAlgorithmInfo(null);
       setPickingRgb(null);
       setConfirmAction(null);
       return;
@@ -33,6 +36,8 @@ export function useMapArt(enabled: boolean) {
   }, []);
   const openMapPreview = useCallback(() => setMapPreviewOpen(true), []);
   const closeMapPreview = useCallback(() => setMapPreviewOpen(false), []);
+  const openAlgorithmInfo = useCallback((kind: MapArtAlgorithmKind) => setAlgorithmInfo(kind), []);
+  const closeAlgorithmInfo = useCallback(() => setAlgorithmInfo(null), []);
   const openBlockPicker = useCallback((rgb: number) => setPickingRgb(rgb), []);
   const closeBlockPicker = useCallback(() => setPickingRgb(null), []);
   const selectBlock = useCallback((rgb: number, blockId: string) => {
@@ -59,6 +64,9 @@ export function useMapArt(enabled: boolean) {
     mapPreviewOpen,
     openMapPreview,
     closeMapPreview,
+    algorithmInfo,
+    openAlgorithmInfo,
+    closeAlgorithmInfo,
     pickingColor,
     openBlockPicker,
     closeBlockPicker,

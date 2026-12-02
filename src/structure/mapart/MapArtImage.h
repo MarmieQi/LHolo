@@ -8,6 +8,8 @@
 
 namespace lholo::structure::mapart {
 
+enum class MapArtResample { Area, Perceptual, Nearest };
+
 struct MapArtCrop {
     int x{}, y{}, width{}, height{};
 };
@@ -18,7 +20,10 @@ struct MapArtImage {
 };
 
 std::optional<MapArtImage> readMapArtImage(std::filesystem::path const&);
-MapPixels cropMapArtImage(MapArtImage const&, MapArtCrop crop, int targetWidth, int targetHeight);
+MapPixels cropMapArtImage(
+    MapArtImage const&, MapArtCrop crop, int targetWidth, int targetHeight,
+    MapArtResample resample = MapArtResample::Area
+);
 std::string encodeMapArtSource(MapArtImage const&);
 std::string encodeMapArtPreview(MapPixels const&);
 

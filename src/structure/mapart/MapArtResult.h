@@ -10,7 +10,7 @@ namespace lholo::structure::mapart {
 inline constexpr int kMapSide = 128;
 inline constexpr int kMaxMapGridSide = 8;
 
-enum class MapArtDither { None = 0, FloydSteinberg = 1, Atkinson = 2 };
+enum class MapArtDither { None = 0, FloydSteinberg = 1, Atkinson = 2, Dbs = 3 };
 
 struct MapPixels {
     int width{};

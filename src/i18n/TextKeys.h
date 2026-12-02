@@ -152,6 +152,9 @@
     LHOLO_TEXT_KEY("mapArt.tab", MapArtTab, "")            \
     LHOLO_TEXT_KEY("mapArt.mode2d", MapArtMode2d, "")      \
     LHOLO_TEXT_KEY("mapArt.mode3d", MapArtMode3d, "")      \
+    LHOLO_TEXT_KEY("mapArt.maxHeight", MapArtMaxHeight, "") \
+    LHOLO_TEXT_KEY("mapArt.stairHint", MapArtStairHint, "") \
+    LHOLO_TEXT_KEY("mapArt.stairPalette", MapArtStairPalette, "") \
     LHOLO_TEXT_KEY("mapArt.emptyImage", MapArtEmptyImage, "") \
     LHOLO_TEXT_KEY("mapArt.palette", MapArtPalette, "")   \
     LHOLO_TEXT_KEY("mapArt.showPalette", MapArtShowPalette, "")           \
@@ -177,10 +180,23 @@
     LHOLO_TEXT_KEY("mapArt.mapSize", MapArtMapSize, "") \
     LHOLO_TEXT_KEY("mapArt.mapSizeHint", MapArtMapSizeHint, "") \
     LHOLO_TEXT_KEY("mapArt.mapPreview", MapArtMapPreview, "") \
+    LHOLO_TEXT_KEY("mapArt.previewGrid", MapArtPreviewGrid, "") \
     LHOLO_TEXT_KEY("mapArt.dither", MapArtDither, "") \
     LHOLO_TEXT_KEY("mapArt.ditherNone", MapArtDitherNone, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherNoneHint", MapArtDitherNoneHint, "") \
     LHOLO_TEXT_KEY("mapArt.ditherFloydSteinberg", MapArtDitherFloydSteinberg, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherFloydSteinbergHint", MapArtDitherFloydSteinbergHint, "") \
     LHOLO_TEXT_KEY("mapArt.ditherAtkinson", MapArtDitherAtkinson, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherAtkinsonHint", MapArtDitherAtkinsonHint, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherDbs", MapArtDitherDbs, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherDbsHint", MapArtDitherDbsHint, "") \
+    LHOLO_TEXT_KEY("mapArt.resample", MapArtResample, "") \
+    LHOLO_TEXT_KEY("mapArt.resampleArea", MapArtResampleArea, "") \
+    LHOLO_TEXT_KEY("mapArt.resampleAreaHint", MapArtResampleAreaHint, "") \
+    LHOLO_TEXT_KEY("mapArt.resamplePerceptual", MapArtResamplePerceptual, "") \
+    LHOLO_TEXT_KEY("mapArt.resamplePerceptualHint", MapArtResamplePerceptualHint, "") \
+    LHOLO_TEXT_KEY("mapArt.resampleNearest", MapArtResampleNearest, "") \
+    LHOLO_TEXT_KEY("mapArt.resampleNearestHint", MapArtResampleNearestHint, "") \
     LHOLO_TEXT_KEY("capture.layerFill", CaptureLayerFill, "") \
     LHOLO_TEXT_KEY("capture.unfilledLayersAir", CaptureUnfilledLayersAir, "") \
     LHOLO_TEXT_KEY("capture.layer", CaptureLayer, "") \

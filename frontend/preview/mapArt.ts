@@ -26,51 +26,82 @@ function sampleSource() {
   return canvas;
 }
 
+function scaleRgb(rgb: number, factor: number) {
+  const channel = (shift: number) => Math.min(255, Math.floor(((rgb >> shift) & 0xff) * factor));
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+function previewShades(rgb: number): readonly [number, number, number] {
+  return [scaleRgb(rgb, 180 / 220), rgb, scaleRgb(rgb, 255 / 220)];
+}
+
 export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
-  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, dither: 0, palette: [
-    {rgb: 0x1a1a1a, block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
+  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, mapGridLimit: 8, dither: 3, resample: 1, mode: 0, maxHeight: 128, heightRange: [3, 320], palette: [
+    {rgb: 0x1a1a1a, shades: previewShades(0x1a1a1a), block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
       {id: 'minecraft:black_concrete', name: '黑色混凝土'},
       {id: 'minecraft:black_wool', name: '黑色羊毛'},
       {id: 'minecraft:obsidian', name: '黑曜石'},
     ]},
-    {rgb: 0x43565c, block: 'minecraft:gray_terracotta', name: '灰色陶瓦', blocks: [
+    {rgb: 0x43565c, shades: previewShades(0x43565c), block: 'minecraft:gray_terracotta', name: '灰色陶瓦', blocks: [
       {id: 'minecraft:gray_terracotta', name: '灰色陶瓦'},
     ]},
-    {rgb: 0x54738e, block: 'minecraft:light_blue_terracotta', name: '淡蓝色陶瓦', blocks: [
+    {rgb: 0x54738e, shades: previewShades(0x54738e), block: 'minecraft:light_blue_terracotta', name: '淡蓝色陶瓦', blocks: [
       {id: 'minecraft:light_blue_terracotta', name: '淡蓝色陶瓦'},
     ]},
-    {rgb: 0x729494, block: 'minecraft:cyan_terracotta', name: '青色陶瓦', blocks: [
+    {rgb: 0x729494, shades: previewShades(0x729494), block: 'minecraft:cyan_terracotta', name: '青色陶瓦', blocks: [
       {id: 'minecraft:cyan_terracotta', name: '青色陶瓦'},
     ]},
-    {rgb: 0x9b3631, block: 'minecraft:red_concrete', name: '红色混凝土', blocks: [
+    {rgb: 0x9b3631, shades: previewShades(0x9b3631), block: 'minecraft:red_concrete', name: '红色混凝土', blocks: [
       {id: 'minecraft:red_concrete', name: '红色混凝土'},
       {id: 'minecraft:red_wool', name: '红色羊毛'},
     ]},
-    {rgb: 0xd1c6ae, block: 'minecraft:white_terracotta', name: '白色陶瓦', blocks: [
+    {rgb: 0xd1c6ae, shades: previewShades(0xd1c6ae), block: 'minecraft:white_terracotta', name: '白色陶瓦', blocks: [
       {id: 'minecraft:white_terracotta', name: '白色陶瓦'},
     ]},
-    {rgb: 0xdfae74, block: 'minecraft:yellow_terracotta', name: '黄色陶瓦', blocks: [
+    {rgb: 0xdfae74, shades: previewShades(0xdfae74), block: 'minecraft:yellow_terracotta', name: '黄色陶瓦', blocks: [
       {id: 'minecraft:yellow_terracotta', name: '黄色陶瓦'},
     ]},
   ], status: '', imageName: '', previewUrl: '', source: null};
   const image = sampleSource();
+  let flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
+  let stair = {mapsX: 1, mapsZ: 1, dither: 3};
 
   return {
     request(action: MapArtAction) {
+      if (action === 'mode:1' && state.mode === 0) {
+        flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
+        const sameSize = state.mapsX === stair.mapsX && state.mapsZ === stair.mapsZ;
+        state = {...state, ...stair, mode: 1, mapGridLimit: 4,
+          imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
+      } else if (action === 'mode:0' && state.mode === 1) {
+        stair = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
+        const sameSize = state.mapsX === flat.mapsX && state.mapsZ === flat.mapsZ;
+        state = {...state, ...flat, mode: 0, mapGridLimit: 8,
+          imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
+      }
+      if (action.startsWith('height:') && state.mode === 1) {
+        const height = Number(action.slice(7));
+        if (height >= state.heightRange[0] && height <= state.heightRange[1])
+          state = {...state, maxHeight: height};
+      }
       if (action === 'open') state = {...state, source: {
         url: image.toDataURL('image/png'), width: image.width, height: image.height, imageName: 'mountains.png',
       }};
       if (action.startsWith('size:')) {
         const [, xText, zText] = action.split(':');
         const nextX = Number(xText), nextZ = Number(zText);
-        if (nextX >= 1 && nextX <= 8 && nextZ >= 1 && nextZ <= 8)
+        if (nextX >= 1 && nextX <= state.mapGridLimit && nextZ >= 1 && nextZ <= state.mapGridLimit)
           state = {...state, mapsX: nextX, mapsZ: nextZ,
             imageName: state.mapsX === nextX && state.mapsZ === nextZ ? state.imageName : '',
             previewUrl: state.mapsX === nextX && state.mapsZ === nextZ ? state.previewUrl : ''};
       }
       if (action.startsWith('dither:')) {
         const next = Number(action.slice(7));
-        if (next >= 0 && next <= 2) state = {...state, dither: next};
+        if (next >= 0 && next <= 3) state = {...state, dither: next};
+      }
+      if (action.startsWith('resample:')) {
+        const next = Number(action.slice(9));
+        if (next >= 0 && next <= 2) state = {...state, resample: next};
       }
       if (action.startsWith('crop:') && state.source) {
         const parts = action.split(':');

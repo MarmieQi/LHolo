@@ -150,7 +150,6 @@ LL_TYPE_INSTANCE_HOOK(MenuViewUpdate, ll::memory::HookPriority::Normal,
             case MenuEntryPage::Hud: entryJson = R"("hud")"; break;
             case MenuEntryPage::CreateWorld: entryJson = R"("createWorld")"; break;
             case MenuEntryPage::CreateCustom: entryJson = R"("createCustom")"; break;
-            case MenuEntryPage::CreateMapArt: entryJson = R"("createMapArt")"; break;
             case MenuEntryPage::Tasks: break;
             }
             $triggerEvent("lholo:menu-entry", entryJson);

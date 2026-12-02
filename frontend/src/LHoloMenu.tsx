@@ -17,6 +17,7 @@ import type { MaterialsControls } from './application/useMaterials';
 import { WriteWorldPage } from './pages/WriteWorldPage';
 import type {StructureWriteControls} from './application/useStructureWrite';
 import { useMapArt } from './application/useMapArt';
+import { MapArtAlgorithmInfoModal } from './pages/create/MapArtAlgorithmInfoModal';
 import { MapArtBlockModal } from './pages/create/MapArtBlockModal';
 import { MapArtCropModal } from './pages/create/MapArtCropModal';
 import { MapArtPaletteConfirmModal, MapArtPaletteModal } from './pages/create/MapArtPaletteModal';
@@ -65,7 +66,7 @@ export function LHoloMenu({
   onClose(): void;
 }) {
   const entryToPage = (entry: MenuEntry): MenuPage =>
-    entry === 'createWorld' || entry === 'createCustom' || entry === 'createMapArt' ? 'createStructure' : entry;
+    entry === 'createWorld' || entry === 'createCustom' ? 'createStructure' : entry;
   const [page, setPage] = useState<MenuPage>(entryToPage(entryPage));
   const mapArt = useMapArt(page === 'createStructure');
   const cropSource = page === 'createStructure' ? mapArt.state?.source : null;
@@ -105,7 +106,7 @@ export function LHoloMenu({
               capture={capture}
               mapArt={mapArt}
               preview={preview}
-              initialTab={entryPage === 'createCustom' ? 'custom' : entryPage === 'createMapArt' ? 'mapArt' : 'world'}
+              initialTab={entryPage === 'createCustom' ? 'custom' : 'world'}
             />
           ) : <NativeScrollView>
             <div className="lholo-content" key={page}>
@@ -138,18 +139,20 @@ export function LHoloMenu({
     <ExperimentalInfoModal labels={labels} experimental={experimental} />
     {cropSource && <MapArtCropModal key={cropSource.url} labels={labels} source={cropSource}
       initialMapsX={mapArt.state?.mapsX ?? 1} initialMapsZ={mapArt.state?.mapsZ ?? 1}
-      busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
+      maxSide={mapArt.state?.mapGridLimit ?? 1} busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
     {!cropSource && mapArt.mapPreviewOpen && !!mapArt.state?.previewUrl && <MapArtPreviewModal
-      labels={labels} previewUrl={mapArt.state.previewUrl} imageName={mapArt.state.imageName}
+      labels={labels} previewUrl={mapArt.state.previewUrl}
       mapsX={mapArt.state.mapsX} mapsZ={mapArt.state.mapsZ} onClose={mapArt.closeMapPreview} />}
     {!cropSource && mapArt.paletteOpen && !!mapArt.state?.palette.length && <MapArtPaletteModal
-      labels={labels} palette={mapArt.state.palette} disabled={!!mapArt.state.busy}
+      labels={labels} palette={mapArt.state.palette} disabled={!!mapArt.state.busy} stairMode={mapArt.state.mode === 1}
       onPickBlock={mapArt.openBlockPicker} onRequestConfirm={mapArt.openConfirm} onClose={mapArt.closePaletteModal} />}
     {!cropSource && mapArt.pickingColor && <MapArtBlockModal labels={labels} color={mapArt.pickingColor}
-      disabled={!!mapArt.state?.busy} canDisable={mapArt.enabledCount > 1}
+      stairMode={mapArt.state?.mode === 1} disabled={!!mapArt.state?.busy} canDisable={mapArt.enabledCount > 1}
       onSelect={id => mapArt.selectBlock(mapArt.pickingColor!.rgb, id)}
       onToggleDisabled={() => mapArt.toggleColor(mapArt.pickingColor!.rgb)}
       onClose={mapArt.closeBlockPicker} />}
+    {!cropSource && mapArt.algorithmInfo && <MapArtAlgorithmInfoModal labels={labels}
+      kind={mapArt.algorithmInfo} onClose={mapArt.closeAlgorithmInfo} />}
     {!cropSource && mapArt.confirmAction && <MapArtPaletteConfirmModal labels={labels}
       action={mapArt.confirmAction} disabled={!!mapArt.state?.busy}
       onConfirm={mapArt.runConfirmedAction} onCancel={mapArt.closeConfirm} />}

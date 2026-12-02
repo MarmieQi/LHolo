@@ -36,12 +36,12 @@ int runFlatMapArtTests() {
 
     FlatMapPalette const bwPalette{{"minecraft:black_concrete", 0x000000}, {"minecraft:white_concrete", 0xffffff}};
     MapPixels midGray{16, 16, std::vector<std::uint32_t>(16 * 16, 0xbcbcbc)};
-    for (auto const mode : {MapArtDither::FloydSteinberg, MapArtDither::Atkinson}) {
+    for (auto const mode : {MapArtDither::FloydSteinberg, MapArtDither::Atkinson, MapArtDither::Dbs}) {
         auto const dithered = makeFlatMapArt(midGray, bwPalette, mode);
         auto const blacks = std::ranges::count(dithered.indices, 0);
         auto const whites = std::ranges::count(dithered.indices, 1);
         if (blacks == 0 || whites == 0)
-            throw std::runtime_error("Error diffusion dithering must mix palette colors for mid-tones");
+            throw std::runtime_error("Dithering must mix palette colors for mid-tones");
     }
 
     auto rgba = std::make_shared<unsigned char[]>(1 * 3 * 4);
@@ -54,6 +54,38 @@ int runFlatMapArtTests() {
             || cropMapArtImage(source, {horizontal ? 2 : 0, horizontal ? 0 : 2, 1, 1}, kMapSide, kMapSide).rgb.back() != 0x0000ff)
             throw std::runtime_error("Dragging the crop selects the correct source pixels along both axes");
     }
+
+    auto stripeRgba = std::make_shared<unsigned char[]>(16 * 16 * 4);
+    for (int y = 0; y < 16; ++y)
+        for (int x = 0; x < 16; ++x) {
+            unsigned char const v = (x == 6 || x == 7) ? 0 : 255;
+            auto* p = stripeRgba.get() + (y * 16 + x) * 4;
+            p[0] = p[1] = p[2] = v;
+            p[3] = 255;
+        }
+    MapArtImage const stripeImg{16, 16, stripeRgba};
+    auto const areaOut = cropMapArtImage(stripeImg, {0, 0, 16, 16}, 4, 4, MapArtResample::Area);
+    auto const perceptualOut = cropMapArtImage(stripeImg, {0, 0, 16, 16}, 4, 4, MapArtResample::Perceptual);
+    auto const nearestOut = cropMapArtImage(stripeImg, {0, 0, 16, 16}, 4, 4, MapArtResample::Nearest);
+    if ((perceptualOut.rgb[1] & 0xffu) >= (areaOut.rgb[1] & 0xffu))
+        throw std::runtime_error("Perceptual downscaling must preserve stronger thin-stripe contrast than Area");
+    if (nearestOut.rgb[1] != 0x000000 && nearestOut.rgb[1] != 0xffffff)
+        throw std::runtime_error("Nearest resampling must pick exact unblended source colors");
+    auto solidRgba = std::make_shared<unsigned char[]>(8 * 8 * 4);
+    for (int i = 0; i < 64; ++i) {
+        solidRgba[i * 4 + 0] = 80; solidRgba[i * 4 + 1] = 140; solidRgba[i * 4 + 2] = 200; solidRgba[i * 4 + 3] = 255;
+    }
+    auto const solidPerceptual = cropMapArtImage({8, 8, solidRgba}, {0, 0, 8, 8}, 4, 4, MapArtResample::Perceptual);
+    if (solidPerceptual.rgb.front() != 0x508cc8)
+        throw std::runtime_error("Perceptual downscaling must leave uniform colors unchanged");
+
+    auto const built = buildFlatMapPalette({
+        {"minecraft:white_concrete", {1.0f, 1.0f, 1.0f}},
+        {"minecraft:white_wool", {1.0f, 1.0f, 1.0f}},
+    });
+    if (built.size() != 1 || built.front().blocks.size() != 2 || built.front().rgb != 0xdcdcdc
+        || built.front().baseRgb != 0xffffff || shadedMapRgb(built.front().rawRgb, 180) != 0xb4b4b4)
+        throw std::runtime_error("Built flat palette must group substitutes and preserve raw RGB for 3D shades");
 
     auto const tempDir = std::filesystem::temp_directory_path() / "lholo_palette_store_tests";
     std::filesystem::remove_all(tempDir);

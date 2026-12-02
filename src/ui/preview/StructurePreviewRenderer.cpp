@@ -46,10 +46,23 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 #include <stdexcept>
+#include <tuple>
+#include <vector>
 
 namespace lholo::ui::preview {
 namespace {
+constexpr std::size_t kPreviewWarmupSubchunksPerFrame = 32;
+// BGFX's global vertex buffer table has 4096 slots shared with the live world.
+constexpr std::size_t kMaxPreviewNonEmptySubchunks = 2500;
+
+struct PreviewWarmupState {
+    std::vector<BlockPos> const* subchunks{};
+    std::size_t* cursor{};
+    int baseY{};
+};
+
 thread_local StructureVolumeRenderer* activeRenderer{};
 thread_local BlockSource* activeSource{};
 thread_local ScreenContext* activeScreen{};
@@ -59,6 +72,7 @@ thread_local float activeZoom{1};
 thread_local bool zoomApplied{};
 thread_local char const** activeStage{};
 thread_local mce::Mesh const* activeBoundsMesh{};
+thread_local PreviewWarmupState activeWarmup{};
 
 OffscreenCaptureDescription const& emptyOffscreenCaptureDescription() {
     using Storage = decltype(dragon::RenderMetadata::mOffscreenCaptureDescription);
@@ -152,6 +166,23 @@ LL_TYPE_INSTANCE_HOOK(PreviewBlocks, ll::memory::HookPriority::Normal,
     StructureVolumeRenderer, &StructureVolumeRenderer::_renderBlocks, bool,
     BaseActorRenderContext& context, BlockSource& region, AABB const& area) {
     if (this != activeRenderer || !activeSource) return origin(context, region, area);
+    if (activeWarmup.subchunks && activeWarmup.cursor && *activeWarmup.cursor < activeWarmup.subchunks->size()) {
+        // Tessellate and upload a bounded batch of non-empty 16x16x16 subchunks per frame
+        // so RenderDragon's fixed 256 KiB per-frame command buffer never overflows.
+        if (activeStage) *activeStage = "warmup-block-meshes";
+        auto const& list = *activeWarmup.subchunks;
+        auto const end = std::min(list.size(), *activeWarmup.cursor + kPreviewWarmupSubchunksPerFrame);
+        for (; *activeWarmup.cursor < end; ++(*activeWarmup.cursor)) {
+            auto const& sc = list[*activeWarmup.cursor];
+            float const x0 = static_cast<float>(sc.x * 16);
+            float const y0 = static_cast<float>(activeWarmup.baseY + sc.y * 16);
+            float const z0 = static_cast<float>(sc.z * 16);
+            AABB const subArea{{x0, y0, z0}, {x0 + 16.0f, y0 + 16.0f, z0 + 16.0f}};
+            origin(context, *activeSource, subArea);
+        }
+        if (activeStage) *activeStage = "native-render";
+        return false;
+    }
     if (activeStage) *activeStage = "native-block-meshes";
     GeometryZoom zoom{&context.mScreenContext};
     auto const result = origin(context, *activeSource, area);
@@ -278,6 +309,9 @@ struct StructurePreviewRenderer::Impl {
     StructureVolumeRenderer* renderer{};
     std::string error;
     std::size_t cursor{};
+    std::set<std::tuple<int, int, int>> nonEmptySubchunkSet;
+    std::vector<BlockPos> nonEmptySubchunks;
+    std::size_t meshCursor{};
     int baseY{};
     bool initialized{};
     char const* stage{"start"};
@@ -327,6 +361,11 @@ void StructurePreviewRenderer::render(MinecraftUIRenderContext& context, ClientI
             auto const layers = previewStorageLayers(entry.block,entry.liquid);
             if (layers.primary) chunk->setBlockSimple(local, *layers.primary);
             if (layers.extra) s.region->setExtraBlockSimple(pos, *layers.extra);
+            if (layers.primary || layers.extra) {
+                s.nonEmptySubchunkSet.emplace(entry.x >> 4, entry.y >> 4, entry.z >> 4);
+                if (s.nonEmptySubchunkSet.size() > kMaxPreviewNonEmptySubchunks)
+                    throw std::runtime_error(i18n::tr(i18n::TextKey::CaptureStatusSizeLimit));
+            }
             if (entry.block && entry.block->getBlockType().getBlockEntityType() != BlockActorType::Undefined) {
                 s.stage = "create-block-entity";
                 auto actor = VanillaBlockActorFactory::createBlockActor(pos, entry.block->getBlockType());
@@ -344,6 +383,12 @@ void StructurePreviewRenderer::render(MinecraftUIRenderContext& context, ClientI
             }
         }
         if (s.cursor != f.renderBlocks.size()) return;
+        if (!s.nonEmptySubchunkSet.empty()) {
+            s.nonEmptySubchunks.reserve(s.nonEmptySubchunkSet.size());
+            for (auto const& [cx, cy, cz] : s.nonEmptySubchunkSet)
+                s.nonEmptySubchunks.emplace_back(cx, cy, cz);
+            s.nonEmptySubchunkSet.clear();
+        }
         AABB const area{{0, static_cast<float>(s.baseY), 0},
             {static_cast<float>(f.sizeX), static_cast<float>(s.baseY + f.sizeY), static_cast<float>(f.sizeZ)}};
         if (!s.renderer) {
@@ -402,6 +447,7 @@ void StructurePreviewRenderer::render(MinecraftUIRenderContext& context, ClientI
             float previousZoom;
             char const** previousStage;
             mce::Mesh const* previousBoundsMesh;
+            PreviewWarmupState previousWarmup;
             StructureVolumeRenderer& renderer;
             ~SourceScope() {
                 renderer.mUnsafeSourcePointer = nullptr;
@@ -409,17 +455,21 @@ void StructurePreviewRenderer::render(MinecraftUIRenderContext& context, ClientI
                 activeScreen = previousScreen; activeZoom = previousZoom;
                 activeGameRenderer = previousGameRenderer; activeCenter = previousCenter;
                 activeStage = previousStage; activeBoundsMesh = previousBoundsMesh;
+                activeWarmup = previousWarmup;
             }
-        } sourceScope{activeRenderer, activeSource, activeScreen, activeGameRenderer, activeCenter, activeZoom, activeStage, activeBoundsMesh, *s.renderer};
+        } sourceScope{activeRenderer, activeSource, activeScreen, activeGameRenderer, activeCenter, activeZoom, activeStage, activeBoundsMesh, activeWarmup, *s.renderer};
         activeRenderer = s.renderer; activeSource = s.region.get();
         activeScreen = &context.mScreenContext; activeZoom = zoom;
         activeGameRenderer = &client.getGameRenderer(); activeCenter = position + size * 0.5f;
         activeStage = &s.stage; activeBoundsMesh = s.boundsMesh.get();
+        activeWarmup = {&s.nonEmptySubchunks, &s.meshCursor, s.baseY};
         // This renderer never subscribes to real-world block changes. The
         // preview scene owns its Level guard and the private data is immutable.
+        bool const warmingUp = s.meshCursor < s.nonEmptySubchunks.size();
         s.renderer->mInitialize = false;
         s.stage = "native-render";
         s.renderer->$render(context, client, owner, 0);
+        if (warmingUp) return;
         s.initialized = true;
         s.stage = "ready";
     } catch (std::exception const& e) {

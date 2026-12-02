@@ -2,7 +2,6 @@ import React from 'react';
 import { LHoloStepButton } from '../../components/LHoloControls';
 
 export const kMapSide = 128;
-export const kMaxMapGridSide = 8;
 
 export function formatMapSizeHint(template: string, mapsX: number, mapsZ: number): string {
   const values = [String(mapsX), String(mapsZ), String(mapsX * kMapSide), String(mapsZ * kMapSide)];
@@ -10,23 +9,30 @@ export function formatMapSizeHint(template: string, mapsX: number, mapsZ: number
   return template.replace(/%s/g, () => values[index++] ?? '');
 }
 
-export function MapArtSizeStepper({mapsX, mapsZ, disabled, onChange}: {
+export function MapArtSizeStepper({mapsX, mapsZ, maxSide, disabled, onChange}: {
   mapsX: number;
   mapsZ: number;
+  maxSide: number;
   disabled: boolean;
   onChange(nextX: number, nextZ: number): void;
 }) {
   return <div className="lholo-map-art-size-stepper">
-    <div className="lholo-map-art-axis-stepper">
-      <LHoloStepButton direction="dec" disabled={disabled || mapsX <= 1} onClick={() => onChange(mapsX - 1, mapsZ)} />
-      <div className="lholo-map-art-axis-value">{mapsX}</div>
-      <LHoloStepButton direction="inc" disabled={disabled || mapsX >= kMaxMapGridSide} onClick={() => onChange(mapsX + 1, mapsZ)} />
-    </div>
+    <MapArtCountStepper value={mapsX} min={1} max={maxSide} disabled={disabled} onChange={x => onChange(x, mapsZ)} />
     <div className="lholo-map-art-axis-sep">×</div>
-    <div className="lholo-map-art-axis-stepper">
-      <LHoloStepButton direction="dec" disabled={disabled || mapsZ <= 1} onClick={() => onChange(mapsX, mapsZ - 1)} />
-      <div className="lholo-map-art-axis-value">{mapsZ}</div>
-      <LHoloStepButton direction="inc" disabled={disabled || mapsZ >= kMaxMapGridSide} onClick={() => onChange(mapsX, mapsZ + 1)} />
-    </div>
+    <MapArtCountStepper value={mapsZ} min={1} max={maxSide} disabled={disabled} onChange={z => onChange(mapsX, z)} />
+  </div>;
+}
+
+function MapArtCountStepper({value, min, max, disabled, onChange}: {
+  value: number;
+  min: number;
+  max: number;
+  disabled: boolean;
+  onChange(value: number): void;
+}) {
+  return <div className="lholo-map-art-axis-stepper">
+    <LHoloStepButton direction="dec" disabled={disabled || value <= min} onClick={() => onChange(value - 1)} />
+    <div className="lholo-map-art-axis-value">{value}</div>
+    <LHoloStepButton direction="inc" disabled={disabled || value >= max} onClick={() => onChange(value + 1)} />
   </div>;
 }
