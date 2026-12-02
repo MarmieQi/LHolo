@@ -121,7 +121,7 @@
   "capture.tabCustom": "自訂",
   "mapArt.tab": "地圖畫",
   "mapArt.mode2d": "2D 平面",
-  "mapArt.mode3d": "3D立體",
+  "mapArt.mode3d": "3D 立體",
   "mapArt.maxHeight": "最大結構高度",
   "mapArt.stairHint": "包含北側參考列，放置時保持原有朝向",
   "mapArt.stairPalette": "查看色表（%s 個候選）",

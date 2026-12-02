@@ -80,6 +80,7 @@ auto& currentMaps() { return stairMode ? stairMaps : flatMaps; }
 auto& currentDither() { return stairMode ? stairDither : flatDither; }
 
 int mapGridLimit() { return stairMode ? kStairMaxMapGridSide : kMaxMapGridSide; }
+int currentMaxHeightLimit() { return stairMaxHeightForGrid(stairMaps[0], stairMaps[1]); }
 
 std::filesystem::path paletteConfigPath() {
     return LHolo::getInstance().getSelf().getConfigDir() / "palette.json";
@@ -200,7 +201,7 @@ bool queueMapArtIntent(std::string_view request) {
         int value{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
         if (parsed.ec != std::errc{} || parsed.ptr != request.data() + request.size()
-            || value < kStairMinHeight || value > kStairMaxHeight) return false;
+            || value < kStairMinHeight || value > currentMaxHeightLimit()) return false;
         requestedMaxHeight = value;
         pending = Action::SetHeight;
     } else if (request.starts_with("crop:") && cropSource) {
@@ -350,6 +351,7 @@ void processMapArtActions() {
     case Action::Crop: {
         if (enabledColorCount() == 0) break;
         currentMaps() = requestedMaps;
+        if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
         auto const [mapsX, mapsZ] = currentMaps();
         generateImage([image = cropSource->image, crop = requestedCrop,
                           width = mapsX * kMapSide, height = mapsZ * kMapSide, mode = resample]() {
@@ -376,6 +378,7 @@ void processMapArtActions() {
     case Action::SetSize:
         if (currentMaps() != requestedMaps) {
             currentMaps() = requestedMaps;
+            if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
             selected.reset();
             published.clear();
         }
@@ -448,7 +451,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
         {"busy", busy()}, {"paletteSize", palette.size()},
         {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"mapGridLimit", mapGridLimit()},
         {"dither", static_cast<int>(currentDither())}, {"resample", static_cast<int>(resample)},
-        {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, kStairMaxHeight}},
+        {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, currentMaxHeightLimit()}},
         {"status", status},
         {"imageName", selected ? selected->name : ""},
         {"previewUrl", selected ? selected->previewUrl : ""},

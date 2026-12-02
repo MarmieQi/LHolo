@@ -40,6 +40,9 @@ int runStairMapArtTests() {
         || std::ranges::count(bounded.preview.rgb, 0xffffff) == static_cast<std::ptrdiff_t>(bright.rgb.size()))
         throw std::runtime_error("A long run of bright pixels must fit the height budget by changing some shades");
 
+    if (stairMaxHeightForGrid(5, 5) != 320 || stairMaxHeightForGrid(6, 6) != 284 || stairMaxHeightForGrid(8, 8) != 159)
+        throw std::runtime_error("Dynamic 3D height limit must stay within the 640 MiB mcstructure volume budget");
+
     auto const fullHeight = makeStairMapArt(bright, palette, kStairMaxHeight);
     if (fullHeight.size != std::array{kMapSide, 2 * kMapSide + 1, kMapSide + 1} || fullHeight.preview.rgb != bright.rgb)
         throw std::runtime_error("The maximum height must preserve a complete column of bright pixels");

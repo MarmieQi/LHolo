@@ -66,12 +66,19 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
   let flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
   let stair = {mapsX: 1, mapsZ: 1, dither: 3};
 
+  const stairMaxHeight = (mapsX: number, mapsZ: number) => {
+    const maxCells = Math.floor((640 * 1024 * 1024 - 1024) / 4);
+    const footprint = (mapsX * 128) * (mapsZ * 128 + 1);
+    return Math.max(3, Math.min(320, Math.floor(maxCells / footprint)));
+  };
+
   return {
     request(action: MapArtAction) {
       if (action === 'mode:1' && state.mode === 0) {
         flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
         const sameSize = state.mapsX === stair.mapsX && state.mapsZ === stair.mapsZ;
-        state = {...state, ...stair, mode: 1, mapGridLimit: 4,
+        const limit = stairMaxHeight(stair.mapsX, stair.mapsZ);
+        state = {...state, ...stair, mode: 1, mapGridLimit: 8, heightRange: [3, limit], maxHeight: Math.min(state.maxHeight, limit),
           imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
       } else if (action === 'mode:0' && state.mode === 1) {
         stair = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
@@ -90,10 +97,14 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
       if (action.startsWith('size:')) {
         const [, xText, zText] = action.split(':');
         const nextX = Number(xText), nextZ = Number(zText);
-        if (nextX >= 1 && nextX <= state.mapGridLimit && nextZ >= 1 && nextZ <= state.mapGridLimit)
+        if (nextX >= 1 && nextX <= state.mapGridLimit && nextZ >= 1 && nextZ <= state.mapGridLimit) {
+          const limit = state.mode === 1 ? stairMaxHeight(nextX, nextZ) : state.heightRange[1];
           state = {...state, mapsX: nextX, mapsZ: nextZ,
+            heightRange: state.mode === 1 ? [3, limit] : state.heightRange,
+            maxHeight: state.mode === 1 ? Math.min(state.maxHeight, limit) : state.maxHeight,
             imageName: state.mapsX === nextX && state.mapsZ === nextZ ? state.imageName : '',
             previewUrl: state.mapsX === nextX && state.mapsZ === nextZ ? state.previewUrl : ''};
+        }
       }
       if (action.startsWith('dither:')) {
         const next = Number(action.slice(7));
