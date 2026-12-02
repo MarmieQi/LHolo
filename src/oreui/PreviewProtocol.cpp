@@ -98,6 +98,11 @@ std::optional<app::StructurePreviewIntent> parsePreviewIntent(std::string_view p
             value.source = app::PreviewSourceKind::CaptureCustom;
             return value;
         }
+        if (source == "mapArt") {
+            if (payload.size() > 512) return {};
+            value.source = app::PreviewSourceKind::MapArt;
+            return value;
+        }
         if (source != "task") return {};
         if (payload.size() > 4096) return {};
         std::size_t const expectedSize = 4 + (j.contains("frame") ? 1 : 0) + (j.contains("source") ? 1 : 0);

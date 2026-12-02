@@ -31,6 +31,9 @@ export function useStructurePreview() {
     openCaptureCustom(custom: CustomCaptureDraft) {
       sendIntent(id => ({id, source: 'captureCustom', size: custom.size, layers: custom.layers}));
     },
+    openMapArt() {
+      sendIntent(id => ({id, source: 'mapArt'}));
+    },
   };
 }
 export type StructurePreviewControls = ReturnType<typeof useStructurePreview>;

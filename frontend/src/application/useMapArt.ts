@@ -6,11 +6,13 @@ export type PaletteConfirmAction = 'enableAll' | 'resetPalette';
 export function useMapArt(enabled: boolean) {
   const [state, setState] = useState<MapArtState>();
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mapPreviewOpen, setMapPreviewOpen] = useState(false);
   const [pickingRgb, setPickingRgb] = useState<number | null>(null);
   const [confirmAction, setConfirmAction] = useState<PaletteConfirmAction | null>(null);
   useEffect(() => {
     if (!enabled) {
       setPaletteOpen(false);
+      setMapPreviewOpen(false);
       setPickingRgb(null);
       setConfirmAction(null);
       return;
@@ -29,6 +31,8 @@ export function useMapArt(enabled: boolean) {
     setPickingRgb(null);
     setConfirmAction(null);
   }, []);
+  const openMapPreview = useCallback(() => setMapPreviewOpen(true), []);
+  const closeMapPreview = useCallback(() => setMapPreviewOpen(false), []);
   const openBlockPicker = useCallback((rgb: number) => setPickingRgb(rgb), []);
   const closeBlockPicker = useCallback(() => setPickingRgb(null), []);
   const selectBlock = useCallback((rgb: number, blockId: string) => {
@@ -52,6 +56,9 @@ export function useMapArt(enabled: boolean) {
     paletteOpen,
     openPaletteModal,
     closePaletteModal,
+    mapPreviewOpen,
+    openMapPreview,
+    closeMapPreview,
     pickingColor,
     openBlockPicker,
     closeBlockPicker,

@@ -82,7 +82,7 @@ export interface RenderBridge {
   subscribeRender(listener: (state: RenderState) => void): () => void;
   renderSettings(edit: RenderEdit): void;
 }
-export type MenuEntry = 'tasks' | 'hud' | 'createWorld' | 'createCustom';
+export type MenuEntry = 'tasks' | 'hud' | 'createWorld' | 'createCustom' | 'createMapArt';
 export interface MenuBridge extends ProjectionBridge, MaterialsBridge, CaptureBridge, TransformBridge, RenderBridge, SettingsBridge {
   editHudLayout(): void;
   subscribeEntry(listener: (page: MenuEntry) => void): () => void;
@@ -304,7 +304,7 @@ export const menuBridge: MenuBridge = {
   subscribeEntry(listener) {
     const receive = (payload: string) => {
       const page: unknown = JSON.parse(payload);
-      if (page === 'tasks' || page === 'hud' || page === 'createWorld' || page === 'createCustom') listener(page);
+      if (page === 'tasks' || page === 'hud' || page === 'createWorld' || page === 'createCustom' || page === 'createMapArt') listener(page);
     };
     window.engine.on('lholo:menu-entry', receive);
     return () => window.engine.off('lholo:menu-entry', receive);

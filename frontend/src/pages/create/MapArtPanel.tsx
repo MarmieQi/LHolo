@@ -1,12 +1,18 @@
 import React from 'react';
 import type { MapArtControls } from '../../application/useMapArt';
+import type { StructurePreviewControls } from '../../application/useStructurePreview';
 import { LHoloButton, LHoloSectionGroup, LHoloSettingRow } from '../../components/LHoloControls';
 import { LHoloSelect } from '../../components/LHoloSelect';
 import type { MenuLabels } from '../../platform/bridge';
 import { formatMapSizeHint, MapArtSizeStepper } from './MapArtSizeStepper';
 
-export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapArtControls}) {
-  const {state, submit, enabledCount, openPaletteModal} = mapArt;
+export function MapArtPanel({labels, mapArt, preview, worldAvailable}: {
+  labels: MenuLabels;
+  mapArt: MapArtControls;
+  preview: StructurePreviewControls;
+  worldAvailable: boolean;
+}) {
+  const {state, submit, enabledCount, openPaletteModal, openMapPreview} = mapArt;
   const palette = state?.palette;
   const mapsX = state?.mapsX ?? 1;
   const mapsZ = state?.mapsZ ?? 1;
@@ -35,8 +41,15 @@ export function MapArtPanel({labels, mapArt}: {labels: MenuLabels; mapArt: MapAr
       </LHoloSettingRow>}
     </LHoloSectionGroup>
     <div className="lholo-action-row">
+      <LHoloButton label={labels['mapArt.mapPreview']}
+        disabled={!ready || !state?.previewUrl}
+        onClick={openMapPreview} />
+      <LHoloButton label={labels['preview.open']}
+        disabled={!worldAvailable || !ready || !state?.imageName || !preview.canRequest}
+        onClick={preview.openMapArt} />
       <LHoloButton label={labels['mapArt.export']} disabled={!ready || !state?.imageName} onClick={() => submit('export')} />
     </div>
+    {preview.error && <div className="lholo-settings-note">{preview.error}</div>}
     {state?.status && <div className="lholo-status">{labels[state.status]}</div>}
   </>;
 }

@@ -37,7 +37,7 @@ LL_TYPE_INSTANCE_HOOK(MenuResourceRequest, ll::memory::HookPriority::Normal,
     auto const& url = request.mAbsoluteUrl.get();
     auto const overlayPage = url == "ui://./hbui/lholo-action-hint.html" ? actionHintOverlayPage() : std::string_view{};
     auto const path = overlayPage.empty() ? menuResourcePath(url) : kActionHintOverlayPath;
-    auto const mapArt = url.starts_with("ui://./hbui/lholo-map-art-source-") ? mapArtCropResource(url) : nullptr;
+    auto const mapArt = url.starts_with("ui://./hbui/lholo-map-art-") ? mapArtResource(url) : nullptr;
     std::string menuContents;
     if (!mapArt && overlayPage.empty()) {
         auto const pack = LHolo::getInstance().getSelf().getResourceDir() / "LHoloUI/manifest.json";

@@ -37,6 +37,8 @@ struct SelectedImage {
     MapPixels pixels;
     MapArtResult art;
     std::string name;
+    std::shared_ptr<std::string const> previewPng;
+    std::string previewUrl;
 };
 
 struct ImageWorkResult {
@@ -53,13 +55,13 @@ std::optional<CropSource> cropSource;
 std::optional<SelectedImage> selected;
 FlatMapPalette palette;
 PaletteConfig paletteConfig;
-std::size_t sourceRevision{};
+std::size_t sourceRevision{}, previewRevision{};
 MapArtCrop requestedCrop;
 int mapsX{1}, mapsZ{1};
 int requestedMapsX{1}, requestedMapsZ{1};
 std::uint32_t requestedBlockRgb{};
 std::string requestedBlockId;
-bool discardImage{}, refreshPalette{};
+bool discardImage{}, refreshPalette{}, preserveSelectionOnReset{};
 std::string_view status;
 std::string published;
 
@@ -89,6 +91,10 @@ std::size_t enabledColorCount() {
     return static_cast<std::size_t>(std::ranges::count_if(palette, [](FlatMapColor const& c) { return !c.disabled; }));
 }
 
+std::string makePreviewUrl(std::size_t revision) {
+    return "ui://./hbui/lholo-map-art-preview-" + std::to_string(revision) + ".png";
+}
+
 void saveAndRefreshPalette() {
     try {
         savePaletteConfig(paletteConfigPath(), paletteConfig);
@@ -97,7 +103,12 @@ void saveAndRefreshPalette() {
     }
     if (selected) {
         auto const colors = activePalette();
-        if (!colors.empty()) selected->art = makeFlatMapArt(selected->pixels, colors);
+        if (!colors.empty()) {
+            selected->art = makeFlatMapArt(selected->pixels, colors);
+            auto png = encodeMapArtPreview(selected->art.preview);
+            selected->previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
+            selected->previewUrl = selected->previewPng ? makePreviewUrl(++previewRevision) : std::string{};
+        }
     }
     published.clear();
 }
@@ -110,11 +121,15 @@ SelectedImage selectImage(
     MapArtCrop crop,
     int targetMapsX,
     int targetMapsZ,
-    FlatMapPalette const& colors
+    FlatMapPalette const& colors,
+    std::size_t revision
 ) {
     auto pixels = cropMapArtImage(image, crop, targetMapsX * kMapSide, targetMapsZ * kMapSide);
     auto art = makeFlatMapArt(pixels, colors);
-    return {std::move(pixels), std::move(art), std::move(name)};
+    auto png = encodeMapArtPreview(art.preview);
+    auto previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
+    auto previewUrl = previewPng ? makePreviewUrl(revision) : std::string{};
+    return {std::move(pixels), std::move(art), std::move(name), std::move(previewPng), std::move(previewUrl)};
 }
 
 std::optional<ImageWorkResult> openImage(std::filesystem::path const& path, std::size_t revision) {
@@ -274,9 +289,9 @@ void processMapArtActions() {
         status = "mapArt.processing";
         imageWork = std::async(std::launch::async,
             [image = cropSource->image, name = cropSource->name, crop = requestedCrop,
-                targetMapsX = mapsX, targetMapsZ = mapsZ, colors = std::move(colors)]()
+                targetMapsX = mapsX, targetMapsZ = mapsZ, colors = std::move(colors), revision = ++previewRevision]()
                 -> std::optional<ImageWorkResult> {
-                return ImageWorkResult{{}, selectImage(image, name, crop, targetMapsX, targetMapsZ, colors)};
+                return ImageWorkResult{{}, selectImage(image, name, crop, targetMapsX, targetMapsZ, colors, revision)};
             });
         break;
     }
@@ -344,6 +359,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
         {"mapsX", mapsX}, {"mapsZ", mapsZ},
         {"status", status},
         {"imageName", selected ? selected->name : ""},
+        {"previewUrl", selected ? selected->previewUrl : ""},
         {"source", cropSource ? json{
             {"url", cropSource->url}, {"width", cropSource->image.width}, {"height", cropSource->image.height},
             {"imageName", cropSource->name}
@@ -375,9 +391,18 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     return state.dump();
 }
 
-std::shared_ptr<std::string const> mapArtCropResource(std::string_view url) {
+std::shared_ptr<std::string const> mapArtResource(std::string_view url) {
     std::lock_guard lock(mutex);
-    return cropSource && cropSource->url == url ? cropSource->png : nullptr;
+    if (cropSource && cropSource->url == url) return cropSource->png;
+    if (selected && selected->previewUrl == url) return selected->previewPng;
+    return nullptr;
+}
+
+std::optional<std::pair<structure::mapart::MapArtResult, std::string>> currentMapArtForPreview() {
+    std::lock_guard lock(mutex);
+    if (!selected || cropSource || busy()) return std::nullopt;
+    preserveSelectionOnReset = true;
+    return std::pair{selected->art, selected->name};
 }
 
 void resetMapArtBindings() {
@@ -389,7 +414,7 @@ void resetMapArtBindings() {
     dialogAction.reset();
     discardImage = imageWork.valid();
     cropSource.reset();
-    selected.reset();
+    if (!std::exchange(preserveSelectionOnReset, false)) selected.reset();
     status = {};
     published.clear();
 }

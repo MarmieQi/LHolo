@@ -68,7 +68,8 @@ const inputMocks = new Map();
 const cropMouse = new Map();
 let cropStageBounds = {width: 512, height: 256};
 const createNodeMock = element => {
-  if (element.props.className === 'lholo-map-art-crop-stage') return {
+  if (element.props.className === 'lholo-map-art-crop-stage'
+      || element.props.className === 'lholo-map-art-crop-stage lholo-map-art-preview-stage') return {
     getBoundingClientRect() { return cropStageBounds; },
   };
   if (element.props.className === 'lholo-map-art-source') return {
@@ -623,7 +624,7 @@ const mapArtState = (changes = {}) => receive(JSON.stringify({
     {rgb: 0x00bb32, block: 'minecraft:emerald_block', name: '绿宝石块', disabled: false, blocks: [
       {id: 'minecraft:emerald_block', name: '绿宝石块'},
     ]},
-  ], source: null, imageName: '', status: '', ...changes,
+  ], source: null, imageName: '', previewUrl: '', status: '', ...changes,
 }), 'lholo:map-art');
 assert.equal(mapArtIntent(), 'refresh');
 mapArtState();
@@ -740,7 +741,19 @@ advanceFrame();
 assert.equal(tree.root.findAllByProps({className: 'lholo-map-art-crop-grid-v'}).length, 1);
 click(labels['mapArt.useCrop']);
 assert.equal(mapArtIntent(), 'crop:0:750:1000:500:2:1');
-mapArtState({mapsX: 2, mapsZ: 1, imageName: 'color.png'});
+mapArtState({mapsX: 2, mapsZ: 1, imageName: 'color.png', previewUrl: 'ui://./hbui/lholo-map-art-preview-1.png'});
+assert.equal(buttonByLabel(labels['mapArt.mapPreview']).props.disabled, false);
+click(labels['mapArt.mapPreview']);
+assert.equal(tree.root.findByProps({className: 'lholo-modal lholo-map-art-crop-modal lholo-map-art-preview-modal'}).props.role, 'dialog');
+assert.equal(tree.root.findByProps({className: 'lholo-map-art-preview-image'}).props.src, 'ui://./hbui/lholo-map-art-preview-1.png');
+renderer.act(() => tree.root.findByProps({className: 'lholo-modal lholo-map-art-crop-modal lholo-map-art-preview-modal'})
+  .findByProps({className: 'lholo-close-button'}).props.onClick());
+assert.equal(tree.root.findAllByProps({className: 'lholo-modal lholo-map-art-crop-modal lholo-map-art-preview-modal'}).length, 0);
+assert.equal(buttonByLabel(labels['preview.open']).props.disabled, false);
+click(labels['preview.open']);
+const mapArtPreviewReq = JSON.parse(events.filter(args => args[0] === 'facet:request' && args[1] === 'lholo.preview.intent').at(-1)[3].request);
+assert.equal(mapArtPreviewReq.source, 'mapArt');
+receive(JSON.stringify({ack: mapArtPreviewReq.id, accepted: true, error: ''}), 'lholo:preview');
 click(labels['capture.tabCustom']);
 assert.equal([...listeners].filter(listener => listener.name === 'lholo:map-art').length, 1);
 captureState({revision: 9, ack: 8, worldAvailable: false});

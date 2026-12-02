@@ -484,6 +484,8 @@
 .lholo-map-art-crop-size-hint { margin:0 0 0 0.65rem; white-space:nowrap; }
 .lholo-map-art-crop-grid-v { position:absolute; top:0; bottom:0; width:0.06rem; background-color:rgba(255,255,255,0.45); pointer-events:none; }
 .lholo-map-art-crop-grid-h { position:absolute; left:0; right:0; height:0.06rem; background-color:rgba(255,255,255,0.45); pointer-events:none; }
+.lholo-map-art-preview-stage { padding:0.75rem; }
+.lholo-map-art-preview-image { image-rendering:pixelated; pointer-events:none; }
 .lholo-map-art-crop-actions { display:flex; flex-direction:row; flex-shrink:0; }
 .lholo-map-art-crop-actions > * { margin-left:0.55rem; }
 .lholo-map-art-crop-stage { display:flex; flex:1; min-height:0; min-width:0; align-items:center; justify-content:center; background-color:#101012; }

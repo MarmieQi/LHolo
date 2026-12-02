@@ -39,6 +39,7 @@ export interface MapArtState {
   palette: readonly MapArtColor[];
   status: string;
   imageName: string;
+  previewUrl: string;
   source: MapArtSource | null;
 }
 

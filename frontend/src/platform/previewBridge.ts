@@ -3,7 +3,8 @@ export interface PreviewStatus {ack: number; accepted: boolean; error: string}
 export type PreviewIntent =
   | {id: number; source?: 'task'; revision: number; taskId: string; fileId: string}
   | {id: number; source: 'captureWorld'; revision: number; draft: CaptureDraft}
-  | {id: number; source: 'captureCustom'; size: CustomCaptureDraft['size']; layers: CustomCaptureDraft['layers']};
+  | {id: number; source: 'captureCustom'; size: CustomCaptureDraft['size']; layers: CustomCaptureDraft['layers']}
+  | {id: number; source: 'mapArt'};
 export function parsePreviewStatus(payload: string): PreviewStatus {
   const value = JSON.parse(payload);
   if (!value || !Number.isSafeInteger(value.ack) || value.ack < 0

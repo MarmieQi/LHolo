@@ -20,5 +20,6 @@ struct MapArtImage {
 std::optional<MapArtImage> readMapArtImage(std::filesystem::path const&);
 MapPixels cropMapArtImage(MapArtImage const&, MapArtCrop crop, int targetWidth, int targetHeight);
 std::string encodeMapArtSource(MapArtImage const&);
+std::string encodeMapArtPreview(MapPixels const&);
 
 }

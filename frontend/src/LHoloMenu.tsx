@@ -20,6 +20,7 @@ import { useMapArt } from './application/useMapArt';
 import { MapArtBlockModal } from './pages/create/MapArtBlockModal';
 import { MapArtCropModal } from './pages/create/MapArtCropModal';
 import { MapArtPaletteConfirmModal, MapArtPaletteModal } from './pages/create/MapArtPaletteModal';
+import { MapArtPreviewModal } from './pages/create/MapArtPreviewModal';
 import { CreateStructurePage } from './pages/CreateStructurePage';
 import type { CaptureControls } from './application/useCapture';
 import { TasksPage } from './pages/TasksPage';
@@ -64,7 +65,7 @@ export function LHoloMenu({
   onClose(): void;
 }) {
   const entryToPage = (entry: MenuEntry): MenuPage =>
-    entry === 'createWorld' || entry === 'createCustom' ? 'createStructure' : entry;
+    entry === 'createWorld' || entry === 'createCustom' || entry === 'createMapArt' ? 'createStructure' : entry;
   const [page, setPage] = useState<MenuPage>(entryToPage(entryPage));
   const mapArt = useMapArt(page === 'createStructure');
   const cropSource = page === 'createStructure' ? mapArt.state?.source : null;
@@ -77,6 +78,7 @@ export function LHoloMenu({
     materialsState.closeModal();
     experimental.closeModal();
     mapArt.closePaletteModal();
+    mapArt.closeMapPreview();
     if (page === 'hotkeys' && next !== 'hotkeys') hotkeys.cancelCapture();
     setPage(next);
   };
@@ -103,7 +105,7 @@ export function LHoloMenu({
               capture={capture}
               mapArt={mapArt}
               preview={preview}
-              initialTab={entryPage === 'createCustom' ? 'custom' : 'world'}
+              initialTab={entryPage === 'createCustom' ? 'custom' : entryPage === 'createMapArt' ? 'mapArt' : 'world'}
             />
           ) : <NativeScrollView>
             <div className="lholo-content" key={page}>
@@ -137,6 +139,9 @@ export function LHoloMenu({
     {cropSource && <MapArtCropModal key={cropSource.url} labels={labels} source={cropSource}
       initialMapsX={mapArt.state?.mapsX ?? 1} initialMapsZ={mapArt.state?.mapsZ ?? 1}
       busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
+    {!cropSource && mapArt.mapPreviewOpen && !!mapArt.state?.previewUrl && <MapArtPreviewModal
+      labels={labels} previewUrl={mapArt.state.previewUrl} imageName={mapArt.state.imageName}
+      mapsX={mapArt.state.mapsX} mapsZ={mapArt.state.mapsZ} onClose={mapArt.closeMapPreview} />}
     {!cropSource && mapArt.paletteOpen && !!mapArt.state?.palette.length && <MapArtPaletteModal
       labels={labels} palette={mapArt.state.palette} disabled={!!mapArt.state.busy}
       onPickBlock={mapArt.openBlockPicker} onRequestConfirm={mapArt.openConfirm} onClose={mapArt.closePaletteModal} />}

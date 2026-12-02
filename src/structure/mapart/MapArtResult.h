@@ -20,6 +20,7 @@ struct MapArtResult {
     std::array<int, 3> size{};
     std::vector<std::string> palette;
     std::vector<int> indices;
+    MapPixels preview;
 };
 
 }

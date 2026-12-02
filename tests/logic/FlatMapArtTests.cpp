@@ -25,8 +25,14 @@ int runFlatMapArtTests() {
     wide.rgb[z * wide.width + (kMapSide + x)] = 0x2424b4;
     auto const wideResult = makeFlatMapArt(wide, palette);
     if (wideResult.size != std::array{kMapSide * 2, 1, kMapSide} || wideResult.indices.size() != wide.rgb.size()
-        || wideResult.indices[(kMapSide + x) * kMapSide + z] != 1)
-        throw std::runtime_error("Multi-map flat art must preserve width and X/Z index order");
+        || wideResult.indices[(kMapSide + x) * kMapSide + z] != 1
+        || wideResult.preview.width != kMapSide * 2 || wideResult.preview.height != kMapSide
+        || wideResult.preview.rgb[z * wide.width + (kMapSide + x)] != 0x2020b0)
+        throw std::runtime_error("Multi-map flat art must preserve width, X/Z index order, and preview colors");
+
+    auto const previewPng = encodeMapArtPreview(wideResult.preview);
+    if (previewPng.size() < 8 || previewPng[0] != '\x89' || previewPng[1] != 'P' || previewPng[2] != 'N' || previewPng[3] != 'G')
+        throw std::runtime_error("Encoded map art preview must be a valid PNG");
 
     auto rgba = std::make_shared<unsigned char[]>(1 * 3 * 4);
     unsigned char const stripes[]{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255};

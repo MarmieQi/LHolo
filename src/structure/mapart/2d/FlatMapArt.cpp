@@ -14,6 +14,7 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
     MapArtResult result;
     result.size = {pixels.width, 1, pixels.height};
     result.indices.resize(pixels.rgb.size());
+    result.preview = {pixels.width, pixels.height, std::vector<std::uint32_t>(pixels.rgb.size())};
     for (auto const& color : palette) {
         colors.push_back(toLab(color.rgb));
         result.palette.push_back(color.block);
@@ -30,6 +31,7 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
                 return distance(a) < distance(b);
             }) - colors.begin();
             result.indices[static_cast<std::size_t>(x) * pixels.height + z] = static_cast<int>(index);
+            result.preview.rgb[i] = palette[static_cast<std::size_t>(index)].rgb;
         }
     }
     return result;
