@@ -34,6 +34,16 @@ int runFlatMapArtTests() {
     if (previewPng.size() < 8 || previewPng[0] != '\x89' || previewPng[1] != 'P' || previewPng[2] != 'N' || previewPng[3] != 'G')
         throw std::runtime_error("Encoded map art preview must be a valid PNG");
 
+    FlatMapPalette const bwPalette{{"minecraft:black_concrete", 0x000000}, {"minecraft:white_concrete", 0xffffff}};
+    MapPixels midGray{16, 16, std::vector<std::uint32_t>(16 * 16, 0xbcbcbc)};
+    for (auto const mode : {MapArtDither::FloydSteinberg, MapArtDither::Atkinson}) {
+        auto const dithered = makeFlatMapArt(midGray, bwPalette, mode);
+        auto const blacks = std::ranges::count(dithered.indices, 0);
+        auto const whites = std::ranges::count(dithered.indices, 1);
+        if (blacks == 0 || whites == 0)
+            throw std::runtime_error("Error diffusion dithering must mix palette colors for mid-tones");
+    }
+
     auto rgba = std::make_shared<unsigned char[]>(1 * 3 * 4);
     unsigned char const stripes[]{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255};
     std::copy_n(stripes, std::size(stripes), rgba.get());

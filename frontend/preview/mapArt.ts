@@ -27,7 +27,7 @@ function sampleSource() {
 }
 
 export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
-  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, palette: [
+  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, dither: 0, palette: [
     {rgb: 0x1a1a1a, block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
       {id: 'minecraft:black_concrete', name: '黑色混凝土'},
       {id: 'minecraft:black_wool', name: '黑色羊毛'},
@@ -67,6 +67,10 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
           state = {...state, mapsX: nextX, mapsZ: nextZ,
             imageName: state.mapsX === nextX && state.mapsZ === nextZ ? state.imageName : '',
             previewUrl: state.mapsX === nextX && state.mapsZ === nextZ ? state.previewUrl : ''};
+      }
+      if (action.startsWith('dither:')) {
+        const next = Number(action.slice(7));
+        if (next >= 0 && next <= 2) state = {...state, dither: next};
       }
       if (action.startsWith('crop:') && state.source) {
         const parts = action.split(':');

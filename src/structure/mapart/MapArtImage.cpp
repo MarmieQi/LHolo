@@ -12,10 +12,32 @@
 #include <stb_image_write.h>
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <memory>
 
 namespace lholo::structure::mapart {
+namespace {
+
+std::array<float, 256> const& srgbToLinearLut() {
+    static auto const lut = [] {
+        std::array<float, 256> table{};
+        for (int i = 0; i < 256; ++i) {
+            float const v = static_cast<float>(i) / 255.0f;
+            table[static_cast<std::size_t>(i)] = v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+        }
+        return table;
+    }();
+    return lut;
+}
+
+std::uint32_t linearToSrgbByte(float value) {
+    float const clamped = std::clamp(value, 0.0f, 1.0f);
+    float const srgb = clamped <= 0.0031308f ? clamped * 12.92f : 1.055f * std::pow(clamped, 1.0f / 2.4f) - 0.055f;
+    return static_cast<std::uint32_t>(std::lround(std::clamp(srgb, 0.0f, 1.0f) * 255.0f));
+}
+
+} // namespace
 
 std::optional<MapArtImage> readMapArtImage(std::filesystem::path const& path) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
@@ -34,6 +56,7 @@ std::optional<MapArtImage> readMapArtImage(std::filesystem::path const& path) {
 
 MapPixels cropMapArtImage(MapArtImage const& image, MapArtCrop crop, int targetWidth, int targetHeight) {
     auto const [left, top, cropWidth, cropHeight] = crop;
+    auto const& lut = srgbToLinearLut();
     MapPixels result{targetWidth, targetHeight, std::vector<std::uint32_t>(static_cast<std::size_t>(targetWidth) * targetHeight)};
     for (int z = 0; z < targetHeight; ++z) {
         int const firstZ = z * cropHeight / targetHeight;
@@ -41,16 +64,20 @@ MapPixels cropMapArtImage(MapArtImage const& image, MapArtCrop crop, int targetW
         for (int x = 0; x < targetWidth; ++x) {
             int const firstX = x * cropWidth / targetWidth;
             int const endX = std::max(firstX + 1, (x + 1) * cropWidth / targetWidth);
-            std::array<unsigned, 3> sum{};
+            std::array<float, 3> sum{};
             for (int row = firstZ; row < endZ; ++row)
                 for (int col = firstX; col < endX; ++col) {
                     auto const* pixel = image.rgba.get() + ((top + row) * image.width + left + col) * 4;
+                    float const alpha = static_cast<float>(pixel[3]) / 255.0f;
+                    float const background = 1.0f - alpha;
                     for (int channel = 0; channel < 3; ++channel)
-                        sum[channel] += pixel[channel] * pixel[3] + 255 * (255 - pixel[3]);
+                        sum[channel] += lut[pixel[channel]] * alpha + background;
                 }
-            unsigned const divisor = 255 * (endZ - firstZ) * (endX - firstX);
+            float const invCount = 1.0f / static_cast<float>((endZ - firstZ) * (endX - firstX));
             result.rgb[static_cast<std::size_t>(z) * targetWidth + x] =
-                (sum[0] / divisor << 16) | (sum[1] / divisor << 8) | (sum[2] / divisor);
+                (linearToSrgbByte(sum[0] * invCount) << 16)
+                | (linearToSrgbByte(sum[1] * invCount) << 8)
+                | linearToSrgbByte(sum[2] * invCount);
         }
     }
     return result;

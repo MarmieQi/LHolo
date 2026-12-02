@@ -24,7 +24,7 @@ namespace {
 
 using namespace structure::mapart;
 using nlohmann::json;
-enum class Action { Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette, SetSize };
+enum class Action { Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette, SetSize, SetDither };
 
 struct CropSource {
     MapArtImage image;
@@ -59,6 +59,8 @@ std::size_t sourceRevision{}, previewRevision{};
 MapArtCrop requestedCrop;
 int mapsX{1}, mapsZ{1};
 int requestedMapsX{1}, requestedMapsZ{1};
+MapArtDither dither{MapArtDither::None};
+MapArtDither requestedDither{MapArtDither::None};
 std::uint32_t requestedBlockRgb{};
 std::string requestedBlockId;
 bool discardImage{}, refreshPalette{}, preserveSelectionOnReset{};
@@ -95,21 +97,23 @@ std::string makePreviewUrl(std::size_t revision) {
     return "ui://./hbui/lholo-map-art-preview-" + std::to_string(revision) + ".png";
 }
 
+void rebuildSelectedPreview() {
+    if (!selected) return;
+    auto const colors = activePalette();
+    if (colors.empty()) return;
+    selected->art = makeFlatMapArt(selected->pixels, colors, dither);
+    auto png = encodeMapArtPreview(selected->art.preview);
+    selected->previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
+    selected->previewUrl = selected->previewPng ? makePreviewUrl(++previewRevision) : std::string{};
+}
+
 void saveAndRefreshPalette() {
     try {
         savePaletteConfig(paletteConfigPath(), paletteConfig);
     } catch (std::exception const& error) {
         LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to save palette.json: {}", error.what());
     }
-    if (selected) {
-        auto const colors = activePalette();
-        if (!colors.empty()) {
-            selected->art = makeFlatMapArt(selected->pixels, colors);
-            auto png = encodeMapArtPreview(selected->art.preview);
-            selected->previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
-            selected->previewUrl = selected->previewPng ? makePreviewUrl(++previewRevision) : std::string{};
-        }
-    }
+    rebuildSelectedPreview();
     published.clear();
 }
 
@@ -122,10 +126,11 @@ SelectedImage selectImage(
     int targetMapsX,
     int targetMapsZ,
     FlatMapPalette const& colors,
+    MapArtDither mode,
     std::size_t revision
 ) {
     auto pixels = cropMapArtImage(image, crop, targetMapsX * kMapSide, targetMapsZ * kMapSide);
-    auto art = makeFlatMapArt(pixels, colors);
+    auto art = makeFlatMapArt(pixels, colors, mode);
     auto png = encodeMapArtPreview(art.preview);
     auto previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
     auto previewUrl = previewPng ? makePreviewUrl(revision) : std::string{};
@@ -191,6 +196,15 @@ bool queueMapArtIntent(std::string_view request) {
         requestedMapsX = nextMapsX;
         requestedMapsZ = nextMapsZ;
         pending = Action::SetSize;
+    } else if (request.starts_with("dither:") && !cropSource) {
+        request.remove_prefix(7);
+        int value{};
+        auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
+        if (parsed.ec != std::errc{} || parsed.ptr != request.data() + request.size()
+            || value < 0 || value > static_cast<int>(MapArtDither::Atkinson))
+            return false;
+        requestedDither = static_cast<MapArtDither>(value);
+        pending = Action::SetDither;
     } else if (request.starts_with("block:") && !cropSource) {
         request.remove_prefix(6);
         auto const sep = request.find(':');
@@ -289,9 +303,10 @@ void processMapArtActions() {
         status = "mapArt.processing";
         imageWork = std::async(std::launch::async,
             [image = cropSource->image, name = cropSource->name, crop = requestedCrop,
-                targetMapsX = mapsX, targetMapsZ = mapsZ, colors = std::move(colors), revision = ++previewRevision]()
+                targetMapsX = mapsX, targetMapsZ = mapsZ, colors = std::move(colors), mode = dither,
+                revision = ++previewRevision]()
                 -> std::optional<ImageWorkResult> {
-                return ImageWorkResult{{}, selectImage(image, name, crop, targetMapsX, targetMapsZ, colors, revision)};
+                return ImageWorkResult{{}, selectImage(image, name, crop, targetMapsX, targetMapsZ, colors, mode, revision)};
             });
         break;
     }
@@ -300,6 +315,13 @@ void processMapArtActions() {
             mapsX = requestedMapsX;
             mapsZ = requestedMapsZ;
             selected.reset();
+            published.clear();
+        }
+        break;
+    case Action::SetDither:
+        if (dither != requestedDither) {
+            dither = requestedDither;
+            rebuildSelectedPreview();
             published.clear();
         }
         break;
@@ -356,7 +378,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     std::lock_guard lock(mutex);
     auto state = json{
         {"busy", busy()}, {"paletteSize", palette.size()},
-        {"mapsX", mapsX}, {"mapsZ", mapsZ},
+        {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"dither", static_cast<int>(dither)},
         {"status", status},
         {"imageName", selected ? selected->name : ""},
         {"previewUrl", selected ? selected->previewUrl : ""},

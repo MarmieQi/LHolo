@@ -28,6 +28,11 @@ export function MapArtPanel({labels, mapArt, preview, worldAvailable}: {
         <MapArtSizeStepper mapsX={mapsX} mapsZ={mapsZ} disabled={!ready}
           onChange={(nextX, nextZ) => submit(`size:${nextX}:${nextZ}`)} />
       </LHoloSettingRow>
+      <LHoloSettingRow label={labels['mapArt.dither']}>
+        <LHoloSelect label={labels['mapArt.dither']} value={state?.dither ?? 0} disabled={!ready}
+          options={[labels['mapArt.ditherNone'], labels['mapArt.ditherFloydSteinberg'], labels['mapArt.ditherAtkinson']]}
+          onChange={index => submit(`dither:${index}`)} />
+      </LHoloSettingRow>
     </LHoloSectionGroup>
     <LHoloSectionGroup>
       <LHoloSettingRow label={labels['mapArt.source']} hint={state?.imageName || labels['mapArt.emptyImage']}>

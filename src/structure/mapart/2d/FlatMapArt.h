@@ -5,6 +5,10 @@
 
 namespace lholo::structure::mapart {
 
-MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palette);
+MapArtResult makeFlatMapArt(
+    MapPixels const& pixels,
+    FlatMapPalette const& palette,
+    MapArtDither dither = MapArtDither::None
+);
 
 }

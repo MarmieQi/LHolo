@@ -616,7 +616,7 @@ click(labels['mapArt.tab']);
 const mapArtFacet = 'lholo.map-art.intent';
 const mapArtIntent = () => events.filter(args => args[0] === 'facet:request' && args[1] === mapArtFacet).at(-1)?.[3].request;
 const mapArtState = (changes = {}) => receive(JSON.stringify({
-  busy: false, mapsX: 1, mapsZ: 1, palette: [
+  busy: false, mapsX: 1, mapsZ: 1, dither: 0, palette: [
     {rgb: 0x0a2bc0, block: 'minecraft:blue_concrete', name: '蓝色混凝土', disabled: false, blocks: [
       {id: 'minecraft:blue_concrete', name: '蓝色混凝土'},
       {id: 'minecraft:blue_wool', name: '蓝色羊毛'},
@@ -754,6 +754,9 @@ click(labels['preview.open']);
 const mapArtPreviewReq = JSON.parse(events.filter(args => args[0] === 'facet:request' && args[1] === 'lholo.preview.intent').at(-1)[3].request);
 assert.equal(mapArtPreviewReq.source, 'mapArt');
 receive(JSON.stringify({ack: mapArtPreviewReq.id, accepted: true, error: ''}), 'lholo:preview');
+click(labels['mapArt.ditherNone']);
+click(labels['mapArt.ditherFloydSteinberg']);
+assert.equal(mapArtIntent(), 'dither:1');
 click(labels['capture.tabCustom']);
 assert.equal([...listeners].filter(listener => listener.name === 'lholo:map-art').length, 1);
 captureState({revision: 9, ack: 8, worldAvailable: false});

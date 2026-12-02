@@ -8,6 +8,7 @@ export type MapArtAction =
   | 'enableAll'
   | 'resetPalette'
   | `size:${number}:${number}`
+  | `dither:${number}`
   | `crop:${number}:${number}:${number}:${number}:${number}:${number}`
   | `block:${number}:${string}`
   | `toggle:${number}`;
@@ -36,6 +37,7 @@ export interface MapArtState {
   busy: boolean;
   mapsX: number;
   mapsZ: number;
+  dither: number;
   palette: readonly MapArtColor[];
   status: string;
   imageName: string;

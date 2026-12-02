@@ -177,6 +177,10 @@
     LHOLO_TEXT_KEY("mapArt.mapSize", MapArtMapSize, "") \
     LHOLO_TEXT_KEY("mapArt.mapSizeHint", MapArtMapSizeHint, "") \
     LHOLO_TEXT_KEY("mapArt.mapPreview", MapArtMapPreview, "") \
+    LHOLO_TEXT_KEY("mapArt.dither", MapArtDither, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherNone", MapArtDitherNone, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherFloydSteinberg", MapArtDitherFloydSteinberg, "") \
+    LHOLO_TEXT_KEY("mapArt.ditherAtkinson", MapArtDitherAtkinson, "") \
     LHOLO_TEXT_KEY("capture.layerFill", CaptureLayerFill, "") \
     LHOLO_TEXT_KEY("capture.unfilledLayersAir", CaptureUnfilledLayersAir, "") \
     LHOLO_TEXT_KEY("capture.layer", CaptureLayer, "") \
