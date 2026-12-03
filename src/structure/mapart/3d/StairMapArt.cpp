@@ -22,11 +22,6 @@ StairMapPalette buildStairMapPalette(std::vector<MapArtMaterial> const& material
 }
 
 MapArtResult makeStairMapArt(MapPixels const& pixels, StairMapPalette const& palette, int maxHeight, MapArtDither dither) {
-    struct Step {
-        int y{};
-        std::size_t block{};
-    };
-
     std::array<std::vector<Vec3>, 3> lab, linear;
     for (std::size_t shade = 0; shade < lab.size(); ++shade) {
         for (auto const& color : palette.shades[shade]) {
@@ -39,11 +34,12 @@ MapArtResult makeStairMapArt(MapPixels const& pixels, StairMapPalette const& pal
     // Each height state is two blocks apart. Row zero is the north reference.
     int const levels = (maxHeight + 1) / 2;
     int const depth = pixels.height + 1;
-    std::vector<Step> steps(static_cast<std::size_t>(pixels.width) * depth);
+    MapArtResult result;
+    auto& steps = result.steps;
+    steps.resize(static_cast<std::size_t>(pixels.width) * depth);
     std::vector<std::array<MapColorMatch, 3>> matches(pixels.height);
     std::vector<int> parents(static_cast<std::size_t>(pixels.height) * levels);
     std::vector<double> previous(levels), current(levels);
-    MapArtResult result;
     result.preview = {pixels.width, pixels.height, std::vector<std::uint32_t>(pixels.rgb.size())};
 
     for (int x = 0; x < pixels.width; ++x) {
@@ -76,7 +72,7 @@ MapArtResult makeStairMapArt(MapPixels const& pixels, StairMapPalette const& pal
         for (int z = pixels.height - 1; z >= 0; --z) {
             int const shade = parents[static_cast<std::size_t>(z) * levels + level];
             auto const& color = palette.shades[shade][matches[z][shade].index];
-            column[z + 1] = {2 * level, color.block};
+            column[z + 1] = {2 * level, static_cast<int>(color.block)};
             result.preview.rgb[static_cast<std::size_t>(z) * pixels.width + x] = color.rgb;
             level += 1 - shade;
         }
@@ -94,8 +90,8 @@ MapArtResult makeStairMapArt(MapPixels const& pixels, StairMapPalette const& pal
             int const shade = (step.y - column[z].y) / 2 + 1;
             auto const index = nearestMapColor(lab[shade], target).index;
             auto const& color = palette.shades[shade][index];
-            step.block = color.block;
-            if (z == 0) column[0].block = color.block;
+            step.block = static_cast<int>(color.block);
+            if (z == 0) column[0].block = static_cast<int>(color.block);
             auto const flatIdx = static_cast<std::size_t>(z) * pixels.width + x;
             result.preview.rgb[flatIdx] = color.rgb;
             if (dither == MapArtDither::Dbs) {
@@ -121,28 +117,27 @@ MapArtResult makeStairMapArt(MapPixels const& pixels, StairMapPalette const& pal
                     pixelChoice[flatIdx] = index;
                     auto const& color = palette.shades[shade][index];
                     auto* column = steps.data() + static_cast<std::size_t>(x) * depth;
-                    column[z + 1].block = color.block;
-                    if (z == 0) column[0].block = color.block;
+                    column[z + 1].block = static_cast<int>(color.block);
+                    if (z == 0) column[0].block = static_cast<int>(color.block);
                     result.preview.rgb[flatIdx] = color.rgb;
                 }
             );
         }
     }
 
-    auto const bounds = std::ranges::minmax_element(steps, {}, &Step::y);
-    int const sizeY = bounds.max->y - bounds.min->y + 1;
+    auto const bounds = std::ranges::minmax_element(steps, {}, &MapArtStep::y);
+    int const minY = bounds.min->y;
+    int const sizeY = bounds.max->y - minY + 1;
     result.size = {pixels.width, sizeY, depth};
-    result.indices.assign(static_cast<std::size_t>(pixels.width) * sizeY * depth, -1);
     std::vector<int> paletteIndices(palette.blocks.size(), -1);
-    for (std::size_t i = 0; i < steps.size(); ++i) {
-        auto const& step = steps[i];
+    for (auto& step : steps) {
         auto& index = paletteIndices[step.block];
         if (index < 0) {
             index = static_cast<int>(result.palette.size());
             result.palette.push_back(palette.blocks[step.block]);
         }
-        auto const y = step.y - bounds.min->y;
-        result.indices[(i / depth * sizeY + y) * depth + i % depth] = index;
+        step.y -= minY;
+        step.block = index;
     }
     return result;
 }

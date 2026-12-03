@@ -5,6 +5,7 @@
 #include "structure/StructureBlocks.h"
 #include "structure/TaskProjectionView.h"
 #include "structure/formats/LitematicInput.h"
+#include "structure/formats/McstructureInput.h"
 #include <Windows.h>
 
 // PSAPI declarations require the Windows base types above.
@@ -26,8 +27,43 @@ std::array<int,3> vectorField(JavaNbtTag::Compound const& object, char const* na
     auto const& v = field<JavaNbtTag::Compound>(object,name);
     return {field<std::int32_t>(v,"x"),field<std::int32_t>(v,"y"),field<std::int32_t>(v,"z")};
 }
+// Exercise the production file reader and coverage pages without a client Level.
+int benchmarkMcstructure(std::filesystem::path const& path) {
+    auto start = std::chrono::steady_clock::now();
+    McstructureInput input(path);
+    CellCoverage coverage;
+    std::vector<int> main(CellCoverage::pageSize), extra(CellCoverage::pageSize, -1);
+    std::vector<std::uint16_t> offsets;
+    std::uint64_t covered{}, checksum{};
+    for (std::uint32_t base = 0; base < input.volume; base += CellCoverage::pageSize) {
+        auto n = std::min(input.volume - base, CellCoverage::pageSize);
+        input.readLayer(0, base, std::span(main).first(n));
+        if (input.layers == 2) input.readLayer(1, base, std::span(extra).first(n));
+        offsets.clear();
+        for (unsigned i = 0; i < n; ++i) {
+            if (main[i] < 0 && extra[i] < 0) continue;
+            offsets.push_back(static_cast<std::uint16_t>(i));
+            checksum += std::uint64_t(base + i + 1) * (std::int64_t(main[i]) + 1) + extra[i] + 1;
+        }
+        coverage.appendPage(offsets, n);
+        covered += offsets.size();
+    }
+    std::uint64_t enumerated{};
+    coverage.visitRanges(0, input.volume, [&](auto lo, auto hi) { enumerated += hi - lo; });
+    if (covered != enumerated) throw std::runtime_error("Coverage count mismatch");
+    PROCESS_MEMORY_COUNTERS memory{sizeof(PROCESS_MEMORY_COUNTERS)};
+    GetProcessMemoryInfo(GetCurrentProcess(), &memory, sizeof(memory));
+    auto seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    std::printf("fileBytes=%llu size=%dx%dx%d volume=%u covered=%llu omitted=%llu checksum=%llu "
+                "readerAndCoverageSeconds=%.3f peakWorkingSetBytes=%zu\n",
+                static_cast<unsigned long long>(std::filesystem::file_size(path)),
+                input.size[0], input.size[1], input.size[2], input.volume, covered, input.volume - covered,
+                checksum, seconds, memory.PeakWorkingSetSize);
+    return 0;
+}
 int wmain(int argc, wchar_t** argv) try {
-    if (argc != 2) { std::fprintf(stderr,"Pass a .litematic file path\n"); return 2; }
+    if (argc != 2) { std::fprintf(stderr,"Pass a .mcstructure or .litematic file path\n"); return 2; }
+    if (std::filesystem::path(argv[1]).extension() == L".mcstructure") return benchmarkMcstructure(argv[1]);
     auto started = std::chrono::steady_clock::now();
     auto seconds = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now()-started).count(); };
     std::ifstream input{std::filesystem::path{argv[1]},std::ios::binary};

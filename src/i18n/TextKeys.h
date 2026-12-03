@@ -453,6 +453,7 @@
     LHOLO_TEXT_KEY("captureStatus.heightLimit", CaptureStatusHeightLimit, "") \
     LHOLO_TEXT_KEY("captureStatus.templateFailed", CaptureStatusTemplateFailed, "")                      \
     LHOLO_TEXT_KEY("captureStatus.writeFailed", CaptureStatusWriteFailed, "")                            \
+    LHOLO_TEXT_KEY("captureStatus.exporting", CaptureStatusExporting, "")                                  \
     LHOLO_TEXT_KEY("captureStatus.exported", CaptureStatusExported, "")                                  \
     LHOLO_TEXT_KEY("captureStatus.point1Recorded", CaptureStatusPoint1Recorded, "")                      \
     LHOLO_TEXT_KEY("captureStatus.point2Recorded", CaptureStatusPoint2Recorded, "")                      \

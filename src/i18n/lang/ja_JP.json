@@ -396,6 +396,7 @@
   "captureStatus.heightLimit": "選択範囲が、現在のディメンションの高さの範囲を超えています",
   "captureStatus.templateFailed": "ゲーム標準の StructureTemplate で選択範囲を取得できませんでした",
   "captureStatus.writeFailed": ".mcstructure ファイルの書き込みに失敗しました",
+  "captureStatus.exporting": "ストラクチャーをエクスポート中…",
   "captureStatus.exported": "ストラクチャーを書き出しました",
   "captureStatus.point1Recorded": "選択範囲の地点 1 を記録しました",
   "captureStatus.point2Recorded": "選択範囲の地点 2 を記録しました",

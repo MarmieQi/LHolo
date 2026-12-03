@@ -1,6 +1,6 @@
 #include "oreui/CaptureBindings.h"
 #include "oreui/CaptureProtocol.h"
-#include "structure/capture/CaptureBounds.h"
+#include "structure/formats/StructureFileLimits.h"
 #include "structure/capture/CustomBlockCatalog.h"
 #include "i18n/Translator.h"
 #include "ui/StructureFilePicker.h"
@@ -78,6 +78,7 @@ std::optional<std::string> takeCaptureUpdate(bool force) {
             || (snapshot.worldAvailable && snapshot.revision == inFlight->revision))) {
             inFlight->output = std::move(*result->path);
             if (!submitAction(*inFlight)) { ack = inFlight->id; inFlight.reset(); }
+            else if (inFlight->action == Action::ExportCustom) customStatus = i18n::TextKey::CaptureStatusExporting;
         } else {
             if (result->errorCode) error = i18n::tr(i18n::TextKey::OreUiSaveFailed);
             else if (result->path) error = i18n::tr(i18n::TextKey::OreUiCaptureChanged);
@@ -109,21 +110,25 @@ std::optional<std::string> takeCaptureUpdate(bool force) {
         {"draft", {{"first", pointJson(snapshot.draft.first)}, {"second", pointJson(snapshot.draft.second)},
             {"includeEntities", snapshot.draft.includeEntities}}},
         {"worldAvailable", snapshot.worldAvailable}, {"status", snapshot.status}, {"customStatus", i18n::tr(customStatus)},
-        {"revision", snapshot.revision}, {"ack", ack}, {"maxCustomCells", kMaximumCustomStructureCells},
+        {"revision", snapshot.revision}, {"ack", ack}, {"maxCustomCells", structure::kMaximumMcstructureCells},
         {"maxRequestBytes", kCaptureIntentMaxBytes},
         {"busy", busy}, {"error", error}
     }.dump();
 }
-void resetCaptureBindings() {
+static void resetCaptureState(bool shutdown) {
     std::lock_guard lock(mutex);
     intent.reset();
     outputPicker.cancel();
-    if (inFlight) ack = inFlight->id;
-    inFlight.reset();
+    bool const exporting = inFlight && !selecting && inFlight->action == structure::capture::Action::ExportCustom;
+    if (shutdown || !exporting) {
+        if (inFlight) ack = inFlight->id;
+        inFlight.reset();
+        customStatus = i18n::TextKey::None;
+    }
     selecting = false;
     error.clear();
-    customStatus = i18n::TextKey::None;
     published.reset();
 }
-void shutdownCaptureBindings() { resetCaptureBindings(); outputPicker.shutdown(); }
+void resetCaptureBindings() { resetCaptureState(false); }
+void shutdownCaptureBindings() { resetCaptureState(true); outputPicker.shutdown(); }
 }

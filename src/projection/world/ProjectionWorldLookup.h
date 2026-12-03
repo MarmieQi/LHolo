@@ -91,7 +91,7 @@ public:
     }
     bool ownsAir(Key const &key) const {
         if (!mTask) {
-            if (mSource->omittedCells.empty()) return true;
+            if (!mSource->coverage) return true;
             auto local = localCellAt(key);
             return local && !mSource->isOmittedCell((*local)[0], (*local)[1], (*local)[2]);
         }

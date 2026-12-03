@@ -34,7 +34,7 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
   let projection: ProjectionState = {worldAvailable:true,loading:false,hasProjection:false};
   let capture: CaptureState = {
     draft:{first:null,second:null,includeEntities:false},revision:0,ack:0,
-    worldAvailable:true,busy:false,status:labels['captureStatus.needTwoPoints'],customStatus:'',maxCustomCells:167771904,maxRequestBytes:262144,error:'',
+    worldAvailable:true,busy:false,status:labels['captureStatus.needTwoPoints'],customStatus:'',maxCustomCells:2147483647,maxRequestBytes:262144,error:'',
   };
   const emit = (name: string, value: unknown) => {
     const payload = JSON.stringify(value);

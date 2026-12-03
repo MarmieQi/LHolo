@@ -501,7 +501,7 @@ click(labels['tasks.nav']);
 click(labels['page.createStructure']);
 const captureState = (changes = {}) => receive(JSON.stringify({
   draft: {first: null, second: null, includeEntities: false}, revision: 0, ack: 0,
-  worldAvailable: true, busy: false, status: labels['captureStatus.needTwoPoints'], customStatus: '', maxCustomCells: 167771904, maxRequestBytes: 262144, error: '', ...changes,
+  worldAvailable: true, busy: false, status: labels['captureStatus.needTwoPoints'], customStatus: '', maxCustomCells: 2147483647, maxRequestBytes: 262144, error: '', ...changes,
 }), 'lholo:capture');
 assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true);
 captureState({worldAvailable: false});
@@ -840,7 +840,7 @@ assert.equal(mapArtIntent(), `block:${0x0a2bc0}:minecraft:blue_wool`);
 renderer.act(() => tree.root.findByProps({className: 'lholo-material-modal lholo-map-art-palette-modal'})
   .findByProps({className: 'lholo-close-button'}).props.onClick());
 const mapSizeButtons = root => root.findAllByType('button').filter(button => button.props.className?.includes('lholo-stepper-button'));
-stairState({maxHeight: 159, heightRange: [3, 159], mapsX: 8, mapsZ: 8});
+stairState({maxHeight: 320, heightRange: [3, 320], mapsX: 8, mapsZ: 8});
 assert(mapSizeButtons(tree.root)[1].props.disabled, 'The 3D limit is enforced by the size control');
 stairState({maxHeight: 257});
 renderer.act(() => mapSizeButtons(tree.root)[1].props.onClick());

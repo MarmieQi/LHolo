@@ -1,4 +1,6 @@
 #pragma once
+#include "structure/CellCoverage.h"
+#include <memory>
 #include <array>
 #include <cstdint>
 #include <string>
@@ -34,7 +36,7 @@ struct StructureWritePlan {
     std::array<int, 3> size{};
     std::array<int, 3> sourceWorldOrigin{};
     std::vector<WriteRegion> regions;
-    std::vector<std::uint64_t> omittedCells;
+    std::shared_ptr<CellCoverage const> coverage;
     std::vector<std::string> palette;
     std::vector<WriteCell> cells;
     bool skipAir{};

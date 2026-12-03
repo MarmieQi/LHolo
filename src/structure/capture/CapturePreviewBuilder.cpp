@@ -6,6 +6,7 @@
 #include "i18n/Translator.h"
 #include "structure/StructureLoader.h"
 #include "structure/capture/CaptureBounds.h"
+#include "structure/formats/StructureFileLimits.h"
 
 #include "ll/api/service/Bedrock.h"
 #include "mc/client/game/ClientInstance.h"
@@ -122,7 +123,7 @@ PreviewBuildResult buildCustomStructurePreview(CustomStructure const& draft) {
     auto* player = currentLocalPlayer();
     if (!player) return {{}, i18n::tr(i18n::TextKey::CaptureStatusNoWorld)};
 
-    auto const volume = customStructureVolume(draft.size);
+    auto const volume = mcstructureVolume(draft.size);
     if (!volume) return {{}, i18n::tr(i18n::TextKey::CaptureStatusSizeLimit)};
 
     auto& region = player->getDimensionBlockSource();

@@ -17,7 +17,7 @@
 #include "structure/formats/StructureFormatLoaders.h"
 #include "structure/formats/LitematicNbt.h"
 #include "structure/formats/LitematicInput.h"
-#include "structure/formats/McstructureInput.h"
+#include "structure/formats/McstructureLoader.h"
 #include "structure/formats/StructureFileLimits.h"
 #include "structure/StructureLoader.h"
 #include "block/BlockPlacementRules.h"
@@ -47,18 +47,11 @@
 #include "ll/api/service/Bedrock.h"
 #include "mc/client/game/ClientInstance.h"
 #include "mc/deps/nbt/CompoundTag.h"
-#include "mc/deps/nbt/ByteArrayTag.h"
-#include "mc/deps/nbt/IntArrayTag.h"
-#include "mc/deps/nbt/IntTag.h"
-#include "mc/deps/nbt/ListTag.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/BlockType.h"
 #include "mc/world/level/block/actor/BlockActorType.h"
 #include "mc/world/level/block/registry/BlockTypeRegistry.h"
 #include "mc/world/level/material/Material.h"
-#include "mc/world/level/levelgen/structure/StructureBlockPalette.h"
-#include "mc/world/level/levelgen/structure/StructureTemplate.h"
-#include "mc/world/level/levelgen/structure/StructureCompression.h"
 #include "mc/world/level/Level.h"
 
 namespace lholo::structure::detail {
@@ -148,54 +141,6 @@ std::optional<std::string> readFile(std::filesystem::path const& path, std::size
     return bytes;
 }
 
-CompoundTagVariant const* findTag(CompoundTag const& parent, std::string_view name) {
-    auto const found = parent.mTags.find(name);
-    return found == parent.mTags.end() ? nullptr : &found->second;
-}
-
-CompoundTag const* findCompound(CompoundTag const& parent, std::string_view name) {
-    auto const* value = findTag(parent, name);
-    return value && value->hold<CompoundTag>() ? &value->get<CompoundTag>() : nullptr;
-}
-
-ListTag const* findList(CompoundTag const& parent, std::string_view name) {
-    auto const* value = findTag(parent, name);
-    return value && value->hold<ListTag>() ? &value->get<ListTag>() : nullptr;
-}
-
-bool readThreeInts(ListTag const& list, int& x, int& y, int& z) {
-    if (list.size() != 3) return false;
-    auto const read = [&list](std::size_t index, int& output) {
-        auto const& value = list[index];
-        if (!value.hold<IntTag>()) return false;
-        output = static_cast<int>(value.get<IntTag>());
-        return true;
-    };
-    return read(0, x) && read(1, y) && read(2, z);
-}
-
-bool inspectBlockLayer(ListTag const& layer, std::uint64_t volume, std::uint64_t& occupied) {
-    if (static_cast<std::uint64_t>(layer.size()) != volume) return false;
-    occupied = 0;
-    for (auto const& value : layer) {
-        if (!value.hold<IntTag>()) return false;
-        if (static_cast<int>(value.get<IntTag>()) >= 0) ++occupied;
-    }
-    return true;
-}
-
-// format 2 (1.26.5x+) stores each index layer as a TAG_Int_Array instead of
-// a nested TAG_List of ints.
-bool inspectBlockLayer(IntArrayTag const& layer, std::uint64_t volume, std::uint64_t& occupied) {
-    if (static_cast<std::uint64_t>(layer.size()) != volume) return false;
-    occupied = 0;
-    for (auto const& value : layer) {
-        if (static_cast<int>(value) >= 0) ++occupied;
-    }
-    return true;
-}
-
-
 template <class T>
 T const* javaValue(JavaNbtTag::Compound const& compound, std::string_view name) {
     auto const found = compound.find(std::string{name});
@@ -282,233 +227,6 @@ ResolvedJavaBlock resolveJavaBlock(JavaNbtTag const& paletteEntry, int javaDataV
     return resolveJavaBlockState(*name, properties, javaDataVersion);
 }
 
-
-std::shared_ptr<LoadedStructure> loadMcstructure(std::filesystem::path const& path, std::string& error) {
-    auto bytes = readFile(path, kMaximumMcstructureFileSize, error);
-    if (!bytes) return nullptr;
-
-    auto root = CompoundTag::fromBinaryNbt(*bytes, true);
-    if (!root) {
-        error = "不是有效的 Bedrock little-endian NBT: " + root.error().message();
-        return nullptr;
-    }
-
-    auto const* size = findList(*root, "size");
-    auto const* structure = findCompound(*root, "structure");
-    std::optional<CompoundTag> decompressedStructure;
-    auto compression = StructureCompression::None;
-    if (auto const* tag = findTag(*root, "compression")) {
-        if (!tag->hold<IntTag>()) {
-            error = "mcstructure compression 标签不是整数";
-            return nullptr;
-        }
-        compression = static_cast<StructureCompression>(static_cast<int>(tag->get<IntTag>()));
-    }
-    if (compression == StructureCompression::Zlib) {
-        auto const* tag = findTag(*root, "structure");
-        if (!tag || !tag->hold<ByteArrayTag>()) {
-            error = "mcstructure 压缩结构不是 ByteArray 标签";
-            return nullptr;
-        }
-        auto const& payload = tag->get<ByteArrayTag>();
-        auto inflated = inflateMcstructureTag(
-            {reinterpret_cast<char const*>(payload.data()), payload.size()}, kMaximumMcstructureFileSize, error
-        );
-        if (!inflated) return nullptr;
-        auto decoded = CompoundTag::fromBinaryNbt(*inflated, true);
-        if (!decoded) {
-            error = "mcstructure 解压后的结构不是有效 NBT: " + decoded.error().message();
-            return nullptr;
-        }
-        decompressedStructure.emplace(std::move(*decoded));
-        structure = &*decompressedStructure;
-    } else if (compression != StructureCompression::None) {
-        error = "不支持的 mcstructure 压缩方式";
-        return nullptr;
-    }
-    // Inspect the decoded payload, but let vanilla load the original envelope
-    // so its compression, format upgrades and palette handling stay native.
-    if (!size || !structure) {
-        error = "缺少 size 或 structure 标签";
-        return nullptr;
-    }
-
-    auto loaded = std::make_shared<LoadedStructure>();
-    if (!readThreeInts(*size, loaded->sizeX, loaded->sizeY, loaded->sizeZ)
-        || loaded->sizeX <= 0 || loaded->sizeY <= 0 || loaded->sizeZ <= 0) {
-        error = "结构尺寸无效";
-        return nullptr;
-    }
-    loaded->volume = static_cast<std::uint64_t>(loaded->sizeX)
-        * static_cast<std::uint64_t>(loaded->sizeY) * static_cast<std::uint64_t>(loaded->sizeZ);
-    loaded->regions.push_back({0, 0, 0, loaded->sizeX, loaded->sizeY, loaded->sizeZ});
-
-    auto const* blockIndices = findList(*structure, "block_indices");
-    if (!blockIndices || blockIndices->empty()
-        || !((*blockIndices)[0].hold<ListTag>() || (*blockIndices)[0].hold<IntArrayTag>())) {
-        error = "block_indices 不是有效的双层索引";
-        return nullptr;
-    }
-    if (blockIndices->size() > 2) {
-        error = "block_indices 包含过多索引层";
-        return nullptr;
-    }
-    // format 1: List<List<Int>>（主层 + 可选副层）。
-    // format 2 (1.26.5x 起): List<IntArray>——每层一个 IntArray，副层取消
-    // （含水内联为方块状态，通常只有一个 IntArray）。两种形状都接受，缺失的
-    // 副层视为全空；真正的解析交给原版 StructureTemplate::load，它会把两种
-    // 形状都规范化为 mBlockIndices + optional<mExtraBlockIndices>。
-    if ((*blockIndices)[0].hold<ListTag>()) {
-        if (!inspectBlockLayer((*blockIndices)[0].get<ListTag>(), loaded->volume, loaded->primaryBlocks)) {
-            error = "方块索引数量或类型与结构尺寸不匹配";
-            return nullptr;
-        }
-        if (blockIndices->size() >= 2) {
-            if (!(*blockIndices)[1].hold<ListTag>()
-                || !inspectBlockLayer((*blockIndices)[1].get<ListTag>(), loaded->volume, loaded->secondaryBlocks)) {
-                error = "方块索引数量或类型与结构尺寸不匹配";
-                return nullptr;
-            }
-        }
-    } else {
-        if (!inspectBlockLayer((*blockIndices)[0].get<IntArrayTag>(), loaded->volume, loaded->primaryBlocks)) {
-            error = "方块索引数量或类型与结构尺寸不匹配";
-            return nullptr;
-        }
-        if (blockIndices->size() >= 2) {
-            if (!(*blockIndices)[1].hold<IntArrayTag>()
-                || !inspectBlockLayer((*blockIndices)[1].get<IntArrayTag>(), loaded->volume, loaded->secondaryBlocks)) {
-                error = "方块索引数量或类型与结构尺寸不匹配";
-                return nullptr;
-            }
-        }
-    }
-
-    auto const* palette = findCompound(*structure, "palette");
-    auto const* defaultPalette = palette ? findCompound(*palette, "default") : nullptr;
-    auto const* blockPalette = defaultPalette ? findList(*defaultPalette, "block_palette") : nullptr;
-    auto const* blockPositionData = defaultPalette
-        ? findCompound(*defaultPalette, "block_position_data") : nullptr;
-    if (!blockPalette) {
-        error = "缺少 palette.default.block_palette";
-        return nullptr;
-    }
-    loaded->paletteEntries = static_cast<std::uint64_t>(blockPalette->size());
-    // Use the game's own StructureTemplate loader. Besides reading both index
-    // layers, it performs the format-version block-state upgrade and resolves
-    // blocks through the active world's palette/unknown-block registry. Calling
-    // Block::tryGetFromRegistry() directly skips that official load pipeline and
-    // can turn valid legacy states (notably water and doors) into unknown blocks.
-    // StructureTemplate::create() internally uses ll::service::getLevel(),
-    // which only exists for the integrated (local) server and returns null on
-    // remote server connections. Build the template against the client
-    // multiplayer Level instead; it exists in local worlds and on servers.
-    auto const clientLevel = ll::service::getMultiPlayerLevel();
-    if (!clientLevel) {
-        error = "尚未进入世界，无法解析结构";
-        return nullptr;
-    }
-    auto nativeStructure = std::make_unique<StructureTemplate>(
-        "lholo:projection",
-        clientLevel->getUnknownBlockTypeRegistry()
-    );
-    if (!nativeStructure->load(*root)) {
-        error = "原版 StructureTemplate 无法加载该结构";
-        return nullptr;
-    }
-    auto const& nativeData = nativeStructure->mStructureTemplateData.get();
-    auto const& nativeOrigin = nativeData.mStructureWorldOrigin.get();
-    loaded->sourceWorldOrigin = {nativeOrigin.x, nativeOrigin.y, nativeOrigin.z};
-    auto const& nativeSize = nativeData.mSize.get();
-    if (nativeSize.x != loaded->sizeX || nativeSize.y != loaded->sizeY || nativeSize.z != loaded->sizeZ) {
-        error = "原版 StructureTemplate 返回的尺寸与文件不一致";
-        return nullptr;
-    }
-    auto const* nativePalette = nativeData.getPalette(StructureTemplateData::DEFAULT_PALETTE_NAME());
-    if (!nativePalette) {
-        error = "原版 StructureTemplate 缺少 default palette";
-        return nullptr;
-    }
-    auto const& nativePrimary = nativeData.mBlockIndices.get();
-    auto const& nativeSecondaryStorage = nativeData.mExtraBlockIndices.get();
-    // Since 26.51 mExtraBlockIndices is std::optional: the vanilla loader
-    // collapses the second layer into an empty value whenever it holds nothing
-    // but NO_BLOCK_INDEX_VALUE entries. That reports "no water or waterlogged
-    // blocks in this structure", not corruption, so the layer must be treated
-    // as empty rather than as a load failure. The file's own second layer was
-    // already validated above, so an absent layer can only be legitimate when
-    // that raw pass counted no occupied cells; anything else stays inconsistent
-    // and is rejected by the size check below.
-    if (nativePrimary.size() != loaded->volume
-        || (!nativeSecondaryStorage && loaded->secondaryBlocks > 0)
-        || (nativeSecondaryStorage && nativeSecondaryStorage->size() != loaded->volume)) {
-        error = "原版 StructureTemplate 的方块索引数量与结构体积不一致";
-        return nullptr;
-    }
-    auto const unknownRegistry = nativeStructure->mUnknownBlockRegistry.get();
-    auto const resolveNative = [&](int paletteIndex) -> Block const* {
-        if (paletteIndex < 0) return nullptr;
-        return nativePalette->tryGetBlock(
-            static_cast<std::uint64_t>(paletteIndex), unknownRegistry
-        );
-    };
-    loaded->renderBlocks.reserve(static_cast<std::size_t>(loaded->primaryBlocks + loaded->secondaryBlocks));
-    auto const yz = static_cast<std::uint64_t>(loaded->sizeY) * static_cast<std::uint64_t>(loaded->sizeZ);
-    for (std::uint64_t index = 0; index < loaded->volume; ++index) {
-        if (nativePrimary[static_cast<std::size_t>(index)] < 0
-            && (!nativeSecondaryStorage || (*nativeSecondaryStorage)[static_cast<std::size_t>(index)] < 0))
-            loaded->omittedCells.push_back(index);
-        auto const* primary = resolveNative(nativePrimary[static_cast<std::size_t>(index)]);
-        auto const* secondary = nativeSecondaryStorage
-            ? resolveNative((*nativeSecondaryStorage)[static_cast<std::size_t>(index)])
-            : nullptr;
-        bool const primaryAir = primary && primary->isAir();
-        bool const secondaryAir = secondary && secondary->isAir();
-        if (primaryAir) primary = nullptr;
-        if (secondaryAir) secondary = nullptr;
-        Block const* block{};
-        Block const* liquid{};
-        auto const assign = [&](Block const* value) {
-            if (!value) return;
-            if (value->getBlockType().mMaterial->mLiquid) liquid = value;
-            else if (!block) block = value;
-        };
-        assign(primary);
-        assign(secondary);
-        // Bubble columns remain the body even when their material is liquid.
-        // Preserve a separately decoded liquid only; dry columns must stay dry.
-        if (primary && primary->getTypeName() == "minecraft:bubble_column") {
-            block = primary;
-            liquid = (secondary && secondary->getBlockType().mMaterial->mLiquid) ? secondary : nullptr;
-        } else if (secondary && secondary->getTypeName() == "minecraft:bubble_column") {
-            block = secondary;
-            liquid = (primary && primary->getBlockType().mMaterial->mLiquid) ? primary : nullptr;
-        }
-        if (!block && !liquid) {
-            loaded->hasAirCells |= primaryAir || secondaryAir;
-            continue;
-        }
-        auto const x = index / yz;
-        auto const remainder = index % yz;
-        auto const y = remainder / static_cast<std::uint64_t>(loaded->sizeZ);
-        auto const z = remainder % static_cast<std::uint64_t>(loaded->sizeZ);
-        std::shared_ptr<CompoundTag const> blockEntityNbt;
-        if (blockPositionData) {
-            auto const* positionData = findCompound(*blockPositionData, std::to_string(index));
-            auto const* entityData = positionData
-                ? findCompound(*positionData, "block_entity_data") : nullptr;
-            if (entityData) blockEntityNbt = std::make_shared<CompoundTag const>(*entityData);
-        }
-        loaded->renderBlocks.push_back({
-            static_cast<int>(x), static_cast<int>(y), static_cast<int>(z), block, liquid,
-            std::move(blockEntityNbt)
-        });
-    }
-    assignMaterialIndices(*loaded);
-    loaded->generation = nextStructureGeneration();
-    loaded->sourcePath = path;
-    return loaded;
-}
 
 std::shared_ptr<LoadedStructure> loadLitematic(std::filesystem::path const& path, std::string& error) try {
     if (!ll::service::getMultiPlayerLevel()) {
@@ -787,7 +505,14 @@ std::shared_ptr<LoadedStructure> loadStructureFile(std::filesystem::path const& 
     });
     std::shared_ptr<LoadedStructure> loaded;
     if (extension == L".litematic") loaded = loadLitematic(path, error);
-    else if (extension == L".mcstructure") loaded = loadMcstructure(path, error);
+    else if (extension == L".mcstructure") {
+        loaded = loadMcstructure(path, error);
+        if (loaded) {
+            assignMaterialIndices(*loaded);
+            loaded->generation = nextStructureGeneration();
+            loaded->sourcePath = path;
+        }
+    }
     else {
         error = "不支持的文件格式，请选择 .mcstructure 或 .litematic";
         return nullptr;

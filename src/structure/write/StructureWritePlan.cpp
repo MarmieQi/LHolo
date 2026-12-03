@@ -9,7 +9,7 @@ StructureWritePlan makeWritePlan(LoadedStructure const& source, WriteTarget targ
     plan.target = target;
     plan.size = {source.sizeX, source.sizeY, source.sizeZ};
     plan.sourceWorldOrigin = source.sourceWorldOrigin;
-    plan.omittedCells = source.omittedCells;
+    plan.coverage = source.coverage;
     for (auto const& box : source.regions)
         plan.regions.push_back({{box.x, box.y, box.z}, {box.sizeX, box.sizeY, box.sizeZ}});
     std::unordered_map<Block const*, int> palette;

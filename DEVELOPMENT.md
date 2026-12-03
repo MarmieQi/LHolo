@@ -438,28 +438,19 @@ LevelListener，即使首个投影尚未激活，世界销毁回调也先清空�
 - `generation`：每次成功加载递增，用于通知投影替换结构。
 - `renderBlocks`：`StructureBlocks` 值序列，仅包含至少一个可解析实体方块或液体的坐标，按 XYZ 排序。消费者读取 `RenderBlock` 值，不缓存元素地址或假定连续 `std::vector<RenderBlock>` 内存。
 - 仅含显式空气的结构也可加载和投影，通过多余方块纠错提示需要清除的位置。空气不进入模型或材料清单；`.mcstructure` 两层均为 `-1` 的坐标不参与空气纠错。
-- `.litematic` 使用每格一个 `uint64_t` 的坐标/调色板编号及共享调色板，NBT 只由实际需要的调色板项持有；有界 Z 行目录加速邻居查询。`.mcstructure` 保留原版解析和普通值数组路径。`mutableValues()` 仅供发布前构造使用，已发布的结构不可修改。
+- `.litematic` 使用每格一个 `uint64_t` 的坐标/调色板编号及共享调色板，NBT 只由实际需要的调色板项持有；有界 Z 行目录加速邻居查询。`.mcstructure` 流式读取索引，使用同一紧凑格存储。`mutableValues()` 仅供发布前构造使用，已发布的结构不可修改。
 - `RenderBlock{x,y,z,block,liquid,blockEntityNbt,materialIndex,liquidMaterialIndex}`：归一化局部坐标、可空实体方块指针、可空液体指针、可选的原生 Bedrock 方块实体 NBT，以及与材料清单稳定排序一致的实体/液体材料索引。同一坐标可同时具有实体与液体，用于含水方块；`.mcstructure` 直接保留原生 NBT，`.litematic` 仅为已有明确转换规则的方块实体生成 NBT。
 
 ### 4.2 `.mcstructure`
 
-加载流程：
+任务、预览和材料文件读取共用 `loadStructureFile`。Bedrock 文件及解压后的索引没有按 MiB 计的读取上限。NBT 的每层长度是有符号 32 位整数，三维尺寸的乘积必须可表示并与每层长度一致。
 
-1. 读取文件，单文件上限 640 MiB。
-2. 使用 Bedrock little-endian binary NBT 解析外层。缺省或 `compression=0` 时，`structure` 为 Compound；`compression=1` 时，它是 zlib 压缩的 ByteArray。后者经 `formats/McstructureInput.h` 有界解压并解析为独立 Compound 后预校验，解压上限同为 640 MiB；拒绝错误压缩类型、损坏/截断流和超限数据。
-3. 校验 `size`、`structure.block_indices`、`palette.default.block_palette`。
-4. 校验每个 block index layer 的长度等于结构体积。
-5. 使用客户端 Level 的 unknown-block registry 构造原版 `StructureTemplate`，再把原始完整根 NBT（保留压缩封装）交给 `StructureTemplate::load()`。预校验只读取独立解压结果，不重写索引、palette、实体数据或版本。不要逐项调用 `Block::tryGetFromRegistry()`：那条捷径会绕开格式版本升级、世界方块调色板和 unknown-block registry，旧状态可能被错误解析成未知方块。
-6. 从加载后的 `StructureTemplateData` 取得原版已升级的主/副索引数组和 `StructureBlockPalette`，用 `StructureBlockPalette::tryGetBlock()` 解析方块。不要用 `StructureTemplate::tryGetBlockAtPos()` 遍历文件：26.20 客户端该接口的坐标访问约定与 `.mcstructure` 的线性索引布局不一致，曾导致门上下半块错位和水取成错误方块。26.51 起 `mExtraBlockIndices` 是 `std::optional`：副层没有任何方块（全部为原版 `NO_BLOCK_INDEX_VALUE`，即结构不含水/含水方块）时，原版加载器会把整层收成空值，这不是损坏，按全空索引处理；仅当副层为空但文件自身第二层仍统计出占用格子（数据自相矛盾），或层有值但长度不等于体积时，才按“索引数量与结构体积不一致”拒绝。
-7. `block_indices` 有两种已知的文件形状（`format_version` 1 与 2），预校验必须都接受：
-   - format 1（旧）：`List<List<Int>>`——两个 Int 列表，主层 + 可选副层（水）。
-   - format 2（1.26.5x 起游戏导出）：`List<IntArray>`——每层一个 `TAG_Int_Array`，副层取消（含水内联为方块状态），通常只有一个 IntArray，长度等于体积。
-   - 差异仅在预校验与层读取（`inspectBlockLayer` 有 List/IntArray 两个重载）；真正的解析仍交给原版 `StructureTemplate::load()`，它把两种形状规范化为 `mBlockIndices` + `optional<mExtraBlockIndices>`。
-8. 依照格式文档的 ZYX 顺序还原线性索引：`index = x * (sizeY * sizeZ) + y * sizeZ + z`。主副层分别解析后，同一坐标的非液体写入实体层、液体写入液体层。
-9. 门的上下半块本来就是两个坐标、两个完整 palette state，不做合并；格式升级后的上下半块、铰链、朝向和开关状态由原版加载器保留。
-9. 原版加载失败、原版尺寸与文件尺寸不一致时直接拒绝加载，不再带着未知方块继续渲染。
+1. `McstructureInput` 扫描小端 NBT，记录主/副索引层、默认调色板和方块实体的文件位置。字段可以任意排序。format 1 的 `List<List<Int>>` 和 format 2 的 `List<IntArray>` 都按连续的 32 位整数分段读取。压缩类型 1 的结构 ByteArray 以 64 KiB 缓冲解压到自动删除的临时文件，临时磁盘需容纳解压后的结构。损坏、截断和尾随的 zlib 数据会报错。
+2. 每次读取至多 65,536 个线性位置，顺序为 `(x * sizeY + y) * sizeZ + z`。每批首次出现的主/副索引组合随原始版本和方块调色板交给客户端 Level 的 `StructureTemplate::load`，通过返回的原生索引与 `StructureBlockPalette::tryGetBlock` 取得方块。其余格复用已解析的组合。方块实体按原文件线性序号单独读取；模板原点保存在源结构上，供写入时重定位。
+3. 显式空气属于覆盖范围；两层均为 `-1` 的格子留空。投影、纠错与写入共享只读 `CellCoverage`。每页按覆盖格数及连续区间数选用 16 位短索引、8 KiB 位图或闭区间数组；全空和全覆盖页只需类型标记。整份文件全覆盖时沿用现有区域盒。渲染只保存有实体方块或液体的格，实际内存随内容、方块实体和渲染资源增长。
+4. 自定义结构按 Y 层范围生成索引，平面地图画按最终预览色查调色板，阶梯地图画按每个 X/Z 的表面高度和方块填入索引。客户端控制帧解析游戏调色板并序列化 NBT 元数据。两类导出共享一个后台写入线程，按提交顺序生成索引，复用 65,536 个 int32 的缓冲（256 KiB），写完同目录临时文件后替换目标。控制帧仅轮询完成结果。关闭菜单和切换世界允许已提交的导出继续，停用模组时等待已提交的导出完成。尺寸乘积使用 NBT IntArray 的有符号 32 位长度校验。
 
-适配新版本时重点检查：`StructureTemplate` 构造与 `load()`、`StructureTemplateData` 索引访问、`StructureBlockPalette::tryGetBlock` 的符号及语义、NBT 标签路径和两个 block index 的格式。固定回归门的上下相邻坐标与水坐标；不要退化回手工注册表解析，也不要未经验证改用 `tryGetBlockAtPos()` 遍历。
+离线基准可运行 `xmake run LHoloStructureBenchmark <文件.mcstructure>`，统计文件读取、覆盖数据构建和枚举。实机版本适配应回归旧门状态、含水方块、气泡柱、方块实体 NBT、显式空气与省略格，核对原生调色板升级、世界写入和纠错行为。
 
 渲染与纠错约束：
 
@@ -525,7 +516,7 @@ Java→Bedrock 映射不再手工散落维护。`GeneratedChunkerMappings.inc` �
 
 地图画由 `structure/mapart/MapArtMaterials` 扫描方块注册表，读取可见、不下落的全不透明默认方块的原始地图底色，跳过依赖位置着色的材料。`2d/FlatMapPalette` 按等高 RGB 分组，同色默认优先使用混凝土、羊毛和陶瓦。3D 从已启用色组保存的底色生成暗、平、亮档，沿用每组当前选中的方块，每档独立去重。三档使用 `26.60` 采样例程的 `180/255`、`220/255`、`255/255` 与逐通道截断。生成过程只访问方块数据，无需玩家、存档或固定 RVA。
 
-3D 支持最多 `8 × 8` 张 0 级地图，每张 `128 × 128`。以正北方块为参照，高度变化取 `−2 / 0 / +2`，使两个奇偶位置都能得到稳定色档。沿整幅画的每个 X 列独立求解，按高度状态动态规划最小化整列的 Oklab 距离平方和。南北拼接边界继续使用上一格的高度，整幅画仅在最北边加一行参考块。北侧参考行计入高度预算，默认上限 128 格，允许高度从 3 格起，最高由占地和 .mcstructure 体积限制计算，且不超过 320 格。`8 × 8` 张时上限为 159 格。地图 PNG 和导出索引来自同一份 `MapArtResult`，空位写成省略索引。实机验收须对照三档、奇偶格、首行和拼接边界的实际地图像素。页面接入见 [OreUI 创建结构](docs/OREUI_MIGRATION.md#创建结构行为)。
+3D 支持最多 `8 × 8` 张 0 级地图，每张 `128 × 128`。以正北方块为参照，高度变化取 `−2 / 0 / +2`，使两个奇偶位置都能得到稳定色档。沿整幅画的每个 X 列独立求解，按高度状态动态规划最小化整列的 Oklab 距离平方和。南北拼接边界继续使用上一格的高度，整幅画仅在最北边加一行参考块。北侧参考行计入高度预算，默认上限 128 格，所有地图尺寸均可设置 3 至 320 格。地图 PNG 和导出索引来自同一份 `MapArtResult`，空位写成省略索引。实机验收须对照三档、奇偶格、首行和拼接边界的实际地图像素。页面接入见 [OreUI 创建结构](docs/OREUI_MIGRATION.md#创建结构行为)。
 
 2D 和 3D 共用线性 RGB 误差扩散及 Oklab 最近色匹配。默认 DBS 使用 Floyd–Steinberg 生成初始配色，再通过逐格换色和相邻交换降低空间滤波后的色差。3D 先求解高度，再按已确定的高差将每格限制在对应的暗、平、亮色档内选方块。误差扩散跨整幅图片传播，地图边界不重置，预览 RGB 与导出方块一起更新。合成灰阶回归用线性 RGB 的 `8 × 8` 局部均值评估色调，并校验结构与预览一致。[Orchard 与 Bouman 的色彩量化论文](https://charlesbouman.org/publications/orig-pdf/sp1.pdf#page=7)
 

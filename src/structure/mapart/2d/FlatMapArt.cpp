@@ -13,19 +13,18 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
 
     MapArtResult result;
     result.size = {pixels.width, 1, pixels.height};
-    result.indices.resize(pixels.rgb.size());
     result.preview = {pixels.width, pixels.height, std::vector<std::uint32_t>(pixels.rgb.size())};
     result.palette.reserve(palette.size());
     for (auto const& color : palette) {
         auto const linear = rgbToLinear(color.rgb);
         paletteLinear.push_back(linear);
         paletteLab.push_back(linearToLab(linear));
+        result.flatColorIds.try_emplace(color.rgb, static_cast<int>(result.palette.size()));
         result.palette.push_back(color.block);
     }
 
     auto selectColor = [&](int x, int z, Vec3 const& target) {
         auto const index = nearestMapColor(paletteLab, target).index;
-        result.indices[static_cast<std::size_t>(x) * pixels.height + z] = static_cast<int>(index);
         result.preview.rgb[static_cast<std::size_t>(z) * pixels.width + x] = palette[index].rgb;
         return paletteLinear[index];
     };
@@ -34,10 +33,12 @@ MapArtResult makeFlatMapArt(MapPixels const& pixels, FlatMapPalette const& palet
         refineMapArtDbs(
             pixels,
             [&](int, int) -> std::span<Vec3 const> { return paletteLinear; },
-            [&](int x, int z) { return static_cast<std::size_t>(result.indices[static_cast<std::size_t>(x) * pixels.height + z]); },
+            [&](int x, int z) {
+                auto color = result.preview.rgb[static_cast<std::size_t>(z) * pixels.width + x];
+                return static_cast<std::size_t>(result.flatColorIds.at(color));
+            },
             [](int, int, int, int) { return true; },
             [&](int x, int z, std::size_t index) {
-                result.indices[static_cast<std::size_t>(x) * pixels.height + z] = static_cast<int>(index);
                 result.preview.rgb[static_cast<std::size_t>(z) * pixels.width + x] = palette[index].rgb;
             }
         );

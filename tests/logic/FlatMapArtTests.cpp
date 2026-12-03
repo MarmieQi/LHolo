@@ -1,3 +1,4 @@
+#include "MapArtTestIndices.h"
 #include "structure/mapart/2d/FlatMapArt.h"
 #include "structure/mapart/MapArtImage.h"
 #include "structure/mapart/MapArtPaletteStore.h"
@@ -15,17 +16,19 @@ int runFlatMapArtTests() {
     image.rgb[z * kMapSide + x] = 0x2424b4;
 
     auto const result = makeFlatMapArt(image, palette);
-    if (result.size != std::array{kMapSide, 1, kMapSide} || result.indices.size() != image.rgb.size()
+    auto const resultIndices = mapArtTestIndices(result);
+    if (result.size != std::array{kMapSide, 1, kMapSide} || resultIndices.size() != image.rgb.size()
         || result.palette.size() != 2)
         throw std::runtime_error("Flat map art must generate one 128 by 128 block layer");
-    if (result.indices[x * kMapSide + z] != 1 || result.indices[z * kMapSide + x] != 0)
+    if (resultIndices[x * kMapSide + z] != 1 || resultIndices[z * kMapSide + x] != 0)
         throw std::runtime_error("Exported X/Z indices must use the closest colors in the correct order");
 
     MapPixels wide{kMapSide * 2, kMapSide, std::vector<std::uint32_t>(kMapSide * 2 * kMapSide, 0xb12121)};
     wide.rgb[z * wide.width + (kMapSide + x)] = 0x2424b4;
     auto const wideResult = makeFlatMapArt(wide, palette);
-    if (wideResult.size != std::array{kMapSide * 2, 1, kMapSide} || wideResult.indices.size() != wide.rgb.size()
-        || wideResult.indices[(kMapSide + x) * kMapSide + z] != 1
+    auto const wideResultIndices = mapArtTestIndices(wideResult);
+    if (wideResult.size != std::array{kMapSide * 2, 1, kMapSide} || wideResultIndices.size() != wide.rgb.size()
+        || wideResultIndices[(kMapSide + x) * kMapSide + z] != 1
         || wideResult.preview.width != kMapSide * 2 || wideResult.preview.height != kMapSide
         || wideResult.preview.rgb[z * wide.width + (kMapSide + x)] != 0x2020b0)
         throw std::runtime_error("Multi-map flat art must preserve width, X/Z index order, and preview colors");
@@ -38,8 +41,9 @@ int runFlatMapArtTests() {
     MapPixels midGray{16, 16, std::vector<std::uint32_t>(16 * 16, 0xbcbcbc)};
     for (auto const mode : {MapArtDither::FloydSteinberg, MapArtDither::Atkinson, MapArtDither::Dbs}) {
         auto const dithered = makeFlatMapArt(midGray, bwPalette, mode);
-        auto const blacks = std::ranges::count(dithered.indices, 0);
-        auto const whites = std::ranges::count(dithered.indices, 1);
+        auto const ditheredIndices = mapArtTestIndices(dithered);
+        auto const blacks = std::ranges::count(ditheredIndices, 0);
+        auto const whites = std::ranges::count(ditheredIndices, 1);
         if (blacks == 0 || whites == 0)
             throw std::runtime_error("Dithering must mix palette colors for mid-tones");
     }

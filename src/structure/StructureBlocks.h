@@ -133,6 +133,11 @@ public:
     }
     void finishCompact() {
         if (mSortedSize != mCells.size()) mergeCompactRegion();
+        finishOrderedCompact();
+    }
+    // The Bedrock reader visits each coordinate exactly once, in increasing order.
+    void finishOrderedCompact() {
+        mSortedSize = mCells.size();
         if (mCells.empty()) return;
         auto rows = mMaximumCoordinate / mSizeZ + 1;
         // A bounded row directory keeps hot neighbor queries within one Z row

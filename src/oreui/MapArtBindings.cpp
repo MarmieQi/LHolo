@@ -42,7 +42,7 @@ struct SelectedImage {
     MapArtCrop crop;
     bool stair;
     MapPixels pixels;
-    MapArtResult art;
+    std::shared_ptr<MapArtResult const> art;
     std::shared_ptr<std::string const> previewPng;
     std::string previewUrl;
 };
@@ -64,6 +64,7 @@ std::optional<Action> pending, dialogAction;
 ui::StructureFilePicker imagePicker{ui::selectMapArtImage, ui::StructureFileTypes::MapArtImage};
 ui::StructureFilePicker outputPicker{ui::selectMcstructureOutput, ui::StructureFileTypes::Mcstructure};
 std::future<std::optional<ImageWorkResult>> imageWork;
+std::future<bool> exportWork;
 std::optional<CropDraft> cropDraft;
 std::optional<SelectedImage> selected;
 FlatMapPalette palette;
@@ -85,8 +86,6 @@ std::string published;
 
 auto& currentMaps() { return stairMode ? stairMaps : flatMaps; }
 auto& currentDither() { return stairMode ? stairDither : flatDither; }
-
-int currentMaxHeightLimit() { return stairMaxHeightForGrid(stairMaps[0], stairMaps[1]); }
 
 std::filesystem::path paletteConfigPath() {
     return LHolo::getInstance().getSelf().getConfigDir() / "palette.json";
@@ -127,7 +126,7 @@ std::string makePreviewUrl(std::size_t revision) {
     return "ui://./hbui/lholo-map-art-preview-" + std::to_string(revision) + ".png";
 }
 
-bool busy() { return dialogAction.has_value() || imageWork.valid(); }
+bool busy() { return dialogAction.has_value() || imageWork.valid() || exportWork.valid(); }
 
 template <class ReadPixels>
 void generateImage(ReadPixels readPixels, CropSource source, MapArtCrop crop, bool stair) {
@@ -138,14 +137,13 @@ void generateImage(ReadPixels readPixels, CropSource source, MapArtCrop crop, bo
             stairColors = stair ? stairPalette : StairMapPalette{}, dither = stair ? stairDither : flatDither,
             revision = ++previewRevision]() mutable -> std::optional<ImageWorkResult> {
             auto pixels = readPixels();
-            auto art = stair ? makeStairMapArt(pixels, stairColors,
-                std::min(height, stairMaxHeightForGrid(pixels.width / kMapSide, pixels.height / kMapSide)), dither)
+            auto art = stair ? makeStairMapArt(pixels, stairColors, height, dither)
                 : makeFlatMapArt(pixels, flatColors, dither);
             auto png = encodeMapArtPreview(art.preview);
-            if (png.empty() || art.indices.empty()) return {};
-            art.preview = {};
+            if (png.empty() || art.palette.empty()) return {};
+            if (stair) art.preview = {};
             return ImageWorkResult{{}, SelectedImage{
-                std::move(source), crop, stair, std::move(pixels), std::move(art),
+                std::move(source), crop, stair, std::move(pixels), std::make_shared<MapArtResult const>(std::move(art)),
                 std::make_shared<std::string const>(std::move(png)), makePreviewUrl(revision)}};
         });
 }
@@ -209,7 +207,7 @@ bool queueMapArtIntent(std::string_view request) {
         int value{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
         if (parsed.ec != std::errc{} || parsed.ptr != request.data() + request.size()
-            || value < kStairMinHeight || value > currentMaxHeightLimit()) return false;
+            || value < kStairMinHeight || value > kStairMaxHeight) return false;
         requestedMaxHeight = value;
         pending = Action::SetHeight;
     } else if (request.starts_with("crop:") && cropDraft) {
@@ -321,7 +319,6 @@ void processMapArtActions() {
                     selected = std::move(result->selected);
                     stairMode = selected->stair;
                     currentMaps() = {selected->pixels.width / kMapSide, selected->pixels.height / kMapSide};
-                    if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
                     cropDraft.reset();
                 } else if (result->crop) {
                     cropDraft = CropDraft{std::move(*result->crop), currentMaps(), std::nullopt, stairMode};
@@ -332,6 +329,9 @@ void processMapArtActions() {
             }
         }
     }
+
+    if (exportWork.valid() && exportWork.wait_for(std::chrono::seconds{0}) == std::future_status::ready)
+        status = exportWork.get() ? "mapArt.saved" : "mapArt.writeFailed";
 
     if (dialogAction) {
         auto const action = *dialogAction;
@@ -347,8 +347,9 @@ void processMapArtActions() {
                     });
                 } else {
                     auto const& art = selected->art;
-                    auto const saved = structure::capture::exportIndexedMcstructure(art.size, art.palette, art.indices, *selection->path);
-                    status = saved ? "mapArt.saved" : "mapArt.writeFailed";
+                    exportWork = structure::capture::startIndexedMcstructureExport(art->size, art->palette,
+                        [art](auto first, auto indices) { art->fillIndices(first, indices); }, *selection->path);
+                    status = exportWork.valid() ? "captureStatus.exporting" : "mapArt.writeFailed";
                 }
             }
         }
@@ -403,7 +404,6 @@ void processMapArtActions() {
                 cropDraft = CropDraft{selected->source, requestedMaps, selected->crop, stairMode};
             } else {
                 currentMaps() = requestedMaps;
-                if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
             }
         }
         break;
@@ -475,7 +475,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
         {"busy", busy()}, {"paletteSize", palette.size()},
         {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"mapGridLimit", kMaxMapGridSide},
         {"dither", static_cast<int>(currentDither())}, {"resample", static_cast<int>(resample)},
-        {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, currentMaxHeightLimit()}},
+        {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, kStairMaxHeight}},
         {"status", status},
         {"imageName", selected ? selected->source.name : ""},
         {"previewUrl", selected ? selected->previewUrl : ""},
@@ -536,7 +536,7 @@ void resetMapArtBindings() {
     dialogAction.reset();
     discardImage = imageWork.valid();
     cropDraft.reset();
-    status = {};
+    status = exportWork.valid() ? "captureStatus.exporting" : "";
     published.clear();
 }
 
@@ -546,6 +546,8 @@ void shutdownMapArtBindings() {
     outputPicker.shutdown();
     if (imageWork.valid()) imageWork.wait();
     imageWork = {};
+    exportWork = {};
+    status = {};
     selected.reset();
     palette.clear();
     stairPalette = {};

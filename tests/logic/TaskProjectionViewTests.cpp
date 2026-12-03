@@ -205,7 +205,9 @@ int runTaskProjectionViewTests() {
     airOnly->sizeY = airOnly->sizeZ = 1;
     airOnly->volume = 2;
     airOnly->regions.push_back({0, 0, 0, 2, 1, 1});
-    airOnly->omittedCells = {1};
+    auto coverage = std::make_shared<CellCoverage>();
+    coverage->appendPage(std::array<std::uint16_t, 1>{0}, 2);
+    airOnly->coverage = coverage;
     check(!airOnly->hasProjectionContent(), "omitted cells alone do not make a projectable structure");
     airOnly->hasAirCells = true;
     check(airOnly->hasProjectionContent(), "explicit air is projectable without model blocks");

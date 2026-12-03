@@ -19,6 +19,7 @@
 #include "i18n/Message.h"
 #include "structure/LayerDisplayTypes.h"
 #include "structure/StructureBlocks.h"
+#include "structure/CellCoverage.h"
 
 #include <algorithm>
 #include <array>
@@ -68,8 +69,8 @@ struct LoadedStructure {
     // litematic contributes one per region so gaps between regions are not
     // mistaken for schematic air by projection correction.
     std::vector<RegionBox>               regions;
-    // Sorted linear indices for source format -1 cells, excluded from air correction and world writing.
-    std::vector<std::uint64_t>            omittedCells;
+    // Absent when every cell in the source regions is covered.
+    std::shared_ptr<CellCoverage const>    coverage;
     // Original template origin, used by vanilla when relocating block-entity references.
     std::array<int, 3>                    sourceWorldOrigin{};
     using RenderBlock = StructureBlock;
@@ -79,7 +80,7 @@ struct LoadedStructure {
 
     bool isOmittedCell(int x, int y, int z) const {
         auto const index = (static_cast<std::uint64_t>(x) * sizeY + y) * sizeZ + z;
-        return std::binary_search(omittedCells.begin(), omittedCells.end(), index);
+        return coverage && !coverage->contains(index);
     }
 };
 

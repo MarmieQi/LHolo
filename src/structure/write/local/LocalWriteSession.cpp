@@ -187,7 +187,6 @@ std::optional<StructureWritePlan> LocalWriteSession::makeChunkPlan(std::size_t c
         });
     }
 
-    std::uint64_t regionVolume = 0;
     if (!mSource.skipAir) {
         for (auto const& region : mSource.regions) {
             int const ix0 = std::max(lMin[0], region.minimum[0]);
@@ -198,33 +197,22 @@ std::optional<StructureWritePlan> LocalWriteSession::makeChunkPlan(std::size_t c
             int const iz1 = std::min(lMax[2], region.minimum[2] + region.size[2] - 1);
             if (ix0 > ix1 || iy0 > iy1 || iz0 > iz1) continue;
             int const sx = ix1 - ix0 + 1, sy = iy1 - iy0 + 1, sz = iz1 - iz0 + 1;
-            sub.regions.push_back({{ix0 - lMin[0], iy0 - lMin[1], iz0 - lMin[2]}, {sx, sy, sz}});
-            regionVolume += static_cast<std::uint64_t>(sx) * sy * sz;
-        }
-    }
-
-    if (!mSource.omittedCells.empty()) {
-        auto const sy = static_cast<std::uint64_t>(mSource.size[1]);
-        auto const sz = static_cast<std::uint64_t>(mSource.size[2]);
-        auto const subSy = static_cast<std::uint64_t>(subY);
-        auto const subSz = static_cast<std::uint64_t>(subZ);
-        for (int lx = lMin[0]; lx <= lMax[0]; ++lx) {
-            for (int ly = lMin[1]; ly <= lMax[1]; ++ly) {
-                std::uint64_t const rowBegin = (static_cast<std::uint64_t>(lx) * sy + ly) * sz + lMin[2];
-                std::uint64_t const rowEnd = rowBegin + subZ;
-                auto it = std::lower_bound(mSource.omittedCells.begin(), mSource.omittedCells.end(), rowBegin);
-                for (; it != mSource.omittedCells.end() && *it < rowEnd; ++it) {
-                    auto const lzOffset = *it - rowBegin;
-                    auto const subIndex =
-                        (static_cast<std::uint64_t>(lx - lMin[0]) * subSy + (ly - lMin[1])) * subSz + lzOffset;
-                    sub.omittedCells.push_back(subIndex);
+            if (!mSource.coverage) {
+                sub.regions.push_back({{ix0 - lMin[0], iy0 - lMin[1], iz0 - lMin[2]}, {sx, sy, sz}});
+                continue;
+            }
+            for (int x = ix0; x <= ix1; ++x) {
+                for (int y = iy0; y <= iy1; ++y) {
+                    auto row = (std::uint64_t(x) * mSource.size[1] + y) * mSource.size[2] + iz0;
+                    mSource.coverage->visitRanges(row, row + sz, [&](auto first, auto last) {
+                        sub.regions.push_back({{x - lMin[0], y - lMin[1], iz0 - lMin[2] + int(first - row)},
+                                               {1, 1, int(last - first)}});
+                    });
                 }
             }
         }
     }
-
-    bool const hasAirToPlace = !mSource.skipAir && !sub.regions.empty() && sub.omittedCells.size() < regionVolume;
-    if (sub.cells.empty() && !hasAirToPlace) return std::nullopt;
+    if (sub.cells.empty() && sub.regions.empty()) return std::nullopt;
     return sub;
 }
 

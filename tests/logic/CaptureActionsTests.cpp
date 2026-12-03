@@ -1,10 +1,12 @@
 #include "oreui/CaptureProtocol.h"
 #include "structure/capture/CaptureActions.h"
 #include "structure/capture/CaptureBounds.h"
+#include "structure/capture/CustomStructureIndices.h"
 #include "nlohmann/json.hpp"
 #include <cstdio>
 #include <limits>
 #include <thread>
+#include "structure/capture/McstructureExporter.h"
 
 // The action runner is tested against a fake world boundary. These tests do
 // not read game memory or claim to validate StructureTemplate capture itself.
@@ -13,6 +15,7 @@ namespace {
 Snapshot fake;
 int exports{};
 CustomStructure exportedCustom;
+std::promise<bool> customWriteResult;
 std::filesystem::path exportedPath;
 std::thread::id exportThread;
 }
@@ -26,10 +29,11 @@ void clear() { fake.draft = {}; ++fake.revision; }
 void exportStructure(Draft const&, std::filesystem::path const& output) {
     ++exports; exportedPath = output; exportThread = std::this_thread::get_id();
 }
-bool exportCustomMcstructure(CustomStructure const& draft, std::filesystem::path const& output) {
+std::future<bool> startCustomMcstructureExport(CustomStructure const& draft, std::filesystem::path const& output) {
+    customWriteResult = {};
     exportedCustom = draft;
     exportedPath = output;
-    return true;
+    return customWriteResult.get_future();
 }
 }
 
@@ -132,15 +136,19 @@ int runCaptureActionsTests() {
     filledPayload["layers"][0]["endY"] = 16;
     check(!parseCaptureIntent(filledPayload.dump()), "range ending outside the structure is rejected");
     std::vector<int> indices(16);
-    fillCustomLayers(indices, {2, 4, 2}, {1, 2, "minecraft:stone"}, 3);
-    check(indices == std::vector<int>{0, 0, 3, 3, 3, 3, 0, 0, 0, 0, 3, 3, 3, 3, 0, 0},
+    CustomStructureIndices custom({{2, 4, 2}, {{1, 2, "minecraft:stone"}}});
+    custom.fill(0, std::span(indices).first(5));
+    custom.fill(5, std::span(indices).subspan(5));
+    check(indices == std::vector<int>{0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0},
           "both endpoints fill their X/Z planes in Bedrock's order");
     emptyPayload["size"]["x"] = 0;
     check(!parseCaptureIntent(emptyPayload.dump()), "zero extent rejected");
-    emptyPayload["size"] = {{"x", 512}, {"y", 512}, {"z", 639}};
-    check(parseCaptureIntent(emptyPayload.dump()).has_value(), "empty export accepts sizes above the former 512 MiB limit");
-    emptyPayload["size"]["z"] = 640;
-    check(!parseCaptureIntent(emptyPayload.dump()), "empty structure exceeding file size rejected");
+    emptyPayload["size"] = {{"x", 512}, {"y", 512}, {"z", 641}};
+    check(parseCaptureIntent(emptyPayload.dump()).has_value(), "export above 640 MiB");
+    emptyPayload["size"] = {{"x", 1}, {"y", 2147483647}, {"z", 1}};
+    check(parseCaptureIntent(emptyPayload.dump()).has_value(), "maximum NBT IntArray length");
+    emptyPayload["size"] = {{"x", 65536}, {"y", 32768}, {"z", 1}};
+    check(!parseCaptureIntent(emptyPayload.dump()), "NBT IntArray length overflow");
     if (filled) {
         fake.worldAvailable = false;
         auto const draftBefore = fake.draft;
@@ -148,9 +156,22 @@ int runCaptureActionsTests() {
         submitAction(*filled);
         resetWorldActions();
         processActions();
-        check(completedAction() == 9 && customExportSucceeded() && exportedCustom.size == filled->custom.size
+        resetWorldActions();
+        processActions();
+        check(actionPending() && completedAction() != 9 && !submitAction(*filled),
+              "control frames and world reset leave an unfinished custom save busy");
+        customWriteResult.set_value(true);
+        processActions();
+        check(!actionPending() && completedAction() == 9 && customExportSucceeded() && exportedCustom.size == filled->custom.size
               && exportedCustom.layers == filled->custom.layers && exportedPath == filled->output && fake.draft == draftBefore,
               "custom export preserves layers independently of world state and the world draft");
+        filled->id = 10;
+        check(submitAction(*filled), "next export accepted after completion");
+        processActions();
+        customWriteResult.set_value(false);
+        processActions();
+        check(!actionPending() && completedAction() == 10 && !customExportSucceeded(),
+              "worker failure acknowledged on the next control frame");
     }
     std::printf("CaptureActionsTests: %d failures\n", failures);
     return failures;

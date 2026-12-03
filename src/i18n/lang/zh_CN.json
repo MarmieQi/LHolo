@@ -396,6 +396,7 @@
   "captureStatus.heightLimit": "选区超出当前维度的高度范围",
   "captureStatus.templateFailed": "原版 StructureTemplate 无法捕获该选区",
   "captureStatus.writeFailed": "写入 .mcstructure 文件失败",
+  "captureStatus.exporting": "正在导出结构…",
   "captureStatus.exported": "结构已成功导出",
   "captureStatus.point1Recorded": "已记录选区点 1",
   "captureStatus.point2Recorded": "已记录选区点 2",

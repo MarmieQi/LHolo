@@ -74,17 +74,9 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
     {mapsX: 1, mapsZ: 1, dither: 3},
   ];
 
-  const stairMaxHeight = (mapsX: number, mapsZ: number) => {
-    const maxCells = Math.floor((640 * 1024 * 1024 - 1024) / 4);
-    const footprint = (mapsX * 128) * (mapsZ * 128 + 1);
-    return Math.max(3, Math.min(320, Math.floor(maxCells / footprint)));
-  };
-
   const setGrid = (mode: MapArtState['mode'], mapsX: number, mapsZ: number) => {
-    const limit = mode === 1 ? stairMaxHeight(mapsX, mapsZ) : state.heightRange[1];
     const dither = mode === state.mode ? state.dither : modeSettings[mode].dither;
-    state = {...state, mode, mapsX, mapsZ, dither, heightRange: [3, limit],
-      maxHeight: mode === 1 ? Math.min(state.maxHeight, limit) : state.maxHeight};
+    state = {...state, mode, mapsX, mapsZ, dither};
   };
 
   return {

@@ -1,6 +1,7 @@
 #include "structure/write/local/LocalWriteQueue.h"
 #include "structure/write/local/LocalWriteSession.h"
 #include "structure/StructureTransform.h"
+#include "structure/write/StructureWriteIndices.h"
 #include <chrono>
 #include <cstdio>
 #include <future>
@@ -61,7 +62,13 @@ int runLocalWriteQueueTests() {
                 }
             }
             // Omit local cell (2, 1, 3)
-            plan.omittedCells.push_back((2ULL * 4 + 1) * 22 + 3);
+            auto coverage = std::make_shared<lholo::structure::CellCoverage>();
+            std::vector<std::uint16_t> covered;
+            for (unsigned i = 0; i < 20 * 4 * 22; ++i)
+                if (i != (2 * 4 + 1) * 22 + 3) covered.push_back(static_cast<std::uint16_t>(i));
+            coverage->appendPage(covered, 20 * 4 * 22);
+            plan.coverage = coverage;
+            auto omitted = lholo::structure::transformCell(2, 1, 3, 20, 22, mirror, rotation);
             LocalWriteSession session(plan);
             std::vector<LocalChunkCandidate> order;
             session.fillPendingOrder(std::nullopt, order);
@@ -80,7 +87,17 @@ int runLocalWriteQueueTests() {
                         wp[2] + sub->target.position[2],
                         sub->palette[cell.block]);
                 }
-                if (!sub->omittedCells.empty()) sawOmitted = true;
+                auto indices = makeWriteIndices(*sub);
+                for (int x = 0; x < sub->size[0]; ++x)
+                    for (int y = 0; y < sub->size[1]; ++y)
+                        for (int z = 0; z < sub->size[2]; ++z) {
+                            if (indices.primary[(x * sub->size[1] + y) * sub->size[2] + z] >= 0) continue;
+                            auto world = lholo::structure::transformCell(x, y, z, sub->size[0], sub->size[2], mirror, rotation);
+                            for (int axis = 0; axis < 3; ++axis)
+                                world[axis] += sub->target.position[axis] - plan.target.position[axis];
+                            check(world == omitted, "only the omitted coordinate is excluded");
+                            sawOmitted |= world == omitted;
+                        }
             }
             check(actual == expected && sawOmitted,
                 "chunk slicing preserves exact world cell coordinates and omitted cells across transforms");

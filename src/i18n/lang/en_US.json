@@ -396,6 +396,7 @@
   "captureStatus.heightLimit": "Selection exceeds the height range of the current dimension",
   "captureStatus.templateFailed": "The vanilla StructureTemplate could not capture this selection",
   "captureStatus.writeFailed": "Failed to write the .mcstructure file",
+  "captureStatus.exporting": "Exporting structure…",
   "captureStatus.exported": "Structure exported",
   "captureStatus.point1Recorded": "Selection point 1 recorded",
   "captureStatus.point2Recorded": "Selection point 2 recorded",

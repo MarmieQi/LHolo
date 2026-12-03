@@ -1,11 +1,9 @@
 #include "oreui/PreviewProtocol.h"
 #include "oreui/CaptureProtocol.h"
-#include "structure/capture/CaptureBounds.h"
 #include "nlohmann/json.hpp"
-#include <algorithm>
-#include <array>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 namespace lholo::oreui {
 namespace {
 bool parseFrame(nlohmann::json const& j, ui::preview::PreviewFrame& out) {
@@ -65,36 +63,9 @@ std::optional<app::StructurePreviewIntent> parsePreviewIntent(std::string_view p
             return value;
         }
         if (source == "captureCustom") {
-            auto const& size = j.at("size");
-            std::array const axes{"x", "y", "z"};
-            for (std::size_t index = 0; index < axes.size(); ++index) {
-                auto const& extent = size.at(axes[index]);
-                if (!extent.is_number_unsigned()) return {};
-                auto const length = extent.get<std::uint64_t>();
-                if (length == 0 || length > static_cast<std::uint64_t>(std::numeric_limits<int>::max())) return {};
-                value.customStructure.size[index] = static_cast<int>(length);
-            }
-            if (!structure::capture::customStructureVolume(value.customStructure.size)) return {};
-            auto const& layers = j.at("layers");
-            if (!layers.is_array() || layers.size() > static_cast<std::size_t>(value.customStructure.size[1])) return {};
-            auto& fills = value.customStructure.layers;
-            fills.reserve(layers.size());
-            for (auto const& layer : layers) {
-                auto const& y = layer.at("y");
-                auto const& endY = layer.at("endY");
-                if (!y.is_number_unsigned() || !endY.is_number_unsigned()
-                    || y.get<std::uint64_t>() > endY.get<std::uint64_t>()
-                    || endY.get<std::uint64_t>() >= static_cast<std::uint64_t>(value.customStructure.size[1])) {
-                    return {};
-                }
-                auto const& block = layer.at("block").get_ref<std::string const&>();
-                if (block.empty()) return {};
-                fills.push_back({y.get<int>(), endY.get<int>(), block});
-            }
-            std::ranges::sort(fills, {}, &structure::capture::CustomLayerFill::y);
-            for (std::size_t i = 1; i < fills.size(); ++i) {
-                if (fills[i - 1].endY >= fills[i].y) return {};
-            }
+            auto custom = parseCustomStructure(j);
+            if (!custom) return {};
+            value.customStructure = std::move(*custom);
             value.source = app::PreviewSourceKind::CaptureCustom;
             return value;
         }

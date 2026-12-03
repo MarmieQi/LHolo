@@ -22,13 +22,20 @@ inline WriteBlockIndices makeWriteIndices(StructureWritePlan const& plan, bool i
     WriteBlockIndices result{std::vector<int>(volume, -1), {}};
     auto index = [=](int x, int y, int z) { return (static_cast<std::size_t>(x) * sy + y) * sz + z; };
     if (!plan.skipAir) {
-        for (auto const& region : plan.regions)
-            for (int x = region.minimum[0]; x < region.minimum[0] + region.size[0]; ++x)
-                for (int y = region.minimum[1]; y < region.minimum[1] + region.size[1]; ++y)
-                    for (int z = region.minimum[2]; z < region.minimum[2] + region.size[2]; ++z)
-                        result.primary[index(x, y, z)] = 0;
+        auto fill = [&](auto first, auto last) {
+            std::fill(result.primary.begin() + first, result.primary.begin() + last, 0);
+        };
+        for (auto const& region : plan.regions) {
+            for (int x = region.minimum[0]; x < region.minimum[0] + region.size[0]; ++x) {
+                for (int y = region.minimum[1]; y < region.minimum[1] + region.size[1]; ++y) {
+                    auto begin = index(x, y, region.minimum[2]);
+                    auto end = begin + region.size[2];
+                    if (plan.coverage) plan.coverage->visitRanges(begin, end, fill);
+                    else fill(begin, end);
+                }
+            }
+        }
     }
-    for (auto omitted : plan.omittedCells) result.primary[omitted] = -1;
     for (auto const& cell : plan.cells) {
         auto const id = index(cell.position[0], cell.position[1], cell.position[2]);
         result.primary[id] = cell.block >= 0 ? cell.block + 1 : cell.liquid + 1;

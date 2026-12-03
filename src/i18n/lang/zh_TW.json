@@ -396,6 +396,7 @@
   "captureStatus.heightLimit": "選區超出目前維度的高度範圍",
   "captureStatus.templateFailed": "原版 StructureTemplate 無法捕獲此選取區",
   "captureStatus.writeFailed": "寫入 .mcstructure 檔案失敗",
+  "captureStatus.exporting": "正在匯出結構…",
   "captureStatus.exported": "結構已成功匯出",
   "captureStatus.point1Recorded": "已記錄選取區點 1",
   "captureStatus.point2Recorded": "已記錄選取區點 2",

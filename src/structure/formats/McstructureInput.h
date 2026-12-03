@@ -1,52 +1,53 @@
 #pragma once
 
 #include <array>
-#include <limits>
-#include <optional>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <memory>
+#include <span>
 #include <string>
-#include <string_view>
-#include <zlib.h>
+#include <unordered_map>
 
 namespace lholo::structure::detail {
 
-// Only the structure ByteArray is compressed; the outer NBT stays readable.
-inline std::optional<std::string> inflateMcstructureTag(
-    std::string_view compressed, std::size_t maximumSize, std::string& error
-) {
-    if (compressed.empty() || compressed.size() > std::numeric_limits<uInt>::max()) {
-        error = "mcstructure 压缩结构数据为空或过大";
-        return std::nullopt;
+// Index layers remain in the file. A compressed structure uses a seekable,
+// delete-on-close spool because the palette and second layer may follow the first.
+class McstructureInput {
+public:
+    explicit McstructureInput(std::filesystem::path const& path);
+    std::array<int, 3> size{}, origin{};
+    int version{}, layers{};
+    bool listLayers{};
+    std::uint32_t volume{};
+    std::string paletteNbt() const;
+    std::string entityNbt(std::uint32_t index) const;
+    void readLayer(int layer, std::uint32_t first, std::span<int> destination) const;
+
+private:
+    using File = std::unique_ptr<std::FILE, decltype(&std::fclose)>;
+    struct Range { std::int64_t offset{}, length{}; };
+    File mFile{nullptr, &std::fclose};
+    Range mPalette, mCompressed;
+    std::unordered_map<std::uint32_t, Range> mEntities;
+    std::array<Range, 2> mIndices{};
+    std::int64_t mLength{};
+    void readStructure();
+    void readPalette();
+    void readPositions();
+    void inflateStructure();
+    std::int64_t position() const;
+    void seek(std::int64_t offset) const;
+    void read(void* out, std::size_t bytes) const;
+    template<class T> T number() const {
+        T value;
+        read(&value, sizeof(value));
+        return value;
     }
-    z_stream stream{};
-    stream.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(compressed.data()));
-    stream.avail_in = static_cast<uInt>(compressed.size());
-    if (inflateInit(&stream) != Z_OK) {
-        error = "无法初始化 mcstructure zlib 解压器";
-        return std::nullopt;
-    }
-    struct EndInflate {
-        z_stream* stream;
-        ~EndInflate() { inflateEnd(stream); }
-    } end{&stream};
-    std::string output;
-    std::array<char, 64 * 1024> chunk{};
-    int result = Z_OK;
-    while (result == Z_OK) {
-        stream.next_out = reinterpret_cast<Bytef*>(chunk.data());
-        stream.avail_out = static_cast<uInt>(chunk.size());
-        result = inflate(&stream, Z_NO_FLUSH);
-        auto const produced = chunk.size() - stream.avail_out;
-        if (produced > maximumSize - output.size()) {
-            error = "mcstructure 解压后的结构数据超过大小限制";
-            return std::nullopt;
-        }
-        output.append(chunk.data(), produced);
-    }
-    if (result != Z_STREAM_END || stream.avail_in != 0) {
-        error = "mcstructure zlib 结构数据损坏、不完整或包含多余数据";
-        return std::nullopt;
-    }
-    return output;
-}
+    int count() const;
+    std::string name() const;
+    void skip(unsigned type, unsigned depth = 0) const;
+    std::string bytes(Range range) const;
+};
 
 } // namespace lholo::structure::detail
