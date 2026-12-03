@@ -46,7 +46,7 @@ export function MapArtPreviewModal({labels, previewUrl, mapsX, mapsZ, onClose}: 
       <div className="lholo-map-art-crop-header">
         <div className="lholo-map-art-crop-header-left">
           <div className="lholo-modal-title">{labels['mapArt.mapPreview']}</div>
-          <div className="lholo-muted lholo-map-art-file-name">
+          <div className="lholo-muted lholo-map-art-preview-size">
             {formatMapSizeHint(labels['mapArt.mapSizeHint'], mapsX, mapsZ)}
           </div>
         </div>

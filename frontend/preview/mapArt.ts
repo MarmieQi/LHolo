@@ -1,4 +1,4 @@
-import type { MapArtAction, MapArtState } from '../src/platform/mapArtBridge';
+import type { CropArea, MapArtAction, MapArtState } from '../src/platform/mapArtBridge';
 
 function sampleSource() {
   const canvas = document.createElement('canvas');
@@ -63,8 +63,16 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
     ]},
   ], status: '', imageName: '', previewUrl: '', source: null};
   const image = sampleSource();
-  let flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
-  let stair = {mapsX: 1, mapsZ: 1, dither: 3};
+  let selectedCrop: CropArea | undefined;
+  let cropMode: MapArtState['mode'] | undefined;
+  const cropSource = (mapsX: number, mapsZ: number, initialCrop?: CropArea) => ({
+    url: image.toDataURL('image/png'), width: image.width, height: image.height,
+    mapsX, mapsZ, initialCrop,
+  });
+  const modeSettings = [
+    {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither},
+    {mapsX: 1, mapsZ: 1, dither: 3},
+  ];
 
   const stairMaxHeight = (mapsX: number, mapsZ: number) => {
     const maxCells = Math.floor((640 * 1024 * 1024 - 1024) / 4);
@@ -72,38 +80,43 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
     return Math.max(3, Math.min(320, Math.floor(maxCells / footprint)));
   };
 
+  const setGrid = (mode: MapArtState['mode'], mapsX: number, mapsZ: number) => {
+    const limit = mode === 1 ? stairMaxHeight(mapsX, mapsZ) : state.heightRange[1];
+    const dither = mode === state.mode ? state.dither : modeSettings[mode].dither;
+    state = {...state, mode, mapsX, mapsZ, dither, heightRange: [3, limit],
+      maxHeight: mode === 1 ? Math.min(state.maxHeight, limit) : state.maxHeight};
+  };
+
   return {
     request(action: MapArtAction) {
-      if (action === 'mode:1' && state.mode === 0) {
-        flat = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
-        const sameSize = state.mapsX === stair.mapsX && state.mapsZ === stair.mapsZ;
-        const limit = stairMaxHeight(stair.mapsX, stair.mapsZ);
-        state = {...state, ...stair, mode: 1, heightRange: [3, limit], maxHeight: Math.min(state.maxHeight, limit),
-          imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
-      } else if (action === 'mode:0' && state.mode === 1) {
-        stair = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
-        const sameSize = state.mapsX === flat.mapsX && state.mapsZ === flat.mapsZ;
-        state = {...state, ...flat, mode: 0,
-          imageName: sameSize ? state.imageName : '', previewUrl: sameSize ? state.previewUrl : ''};
+      if (action === 'mode:0' || action === 'mode:1') {
+        const mode = action === 'mode:1' ? 1 : 0;
+        if (mode !== state.mode) {
+          modeSettings[state.mode] = {mapsX: state.mapsX, mapsZ: state.mapsZ, dither: state.dither};
+          const {mapsX, mapsZ} = modeSettings[mode];
+          if (state.imageName && mapsX * state.mapsZ !== mapsZ * state.mapsX) {
+            cropMode = mode;
+            state = {...state, source: cropSource(mapsX, mapsZ, selectedCrop)};
+          } else {
+            setGrid(mode, mapsX, mapsZ);
+          }
+        }
       }
       if (action.startsWith('height:') && state.mode === 1) {
         const height = Number(action.slice(7));
         if (height >= state.heightRange[0] && height <= state.heightRange[1])
           state = {...state, maxHeight: height};
       }
-      if (action === 'open') state = {...state, source: {
-        url: image.toDataURL('image/png'), width: image.width, height: image.height, imageName: 'mountains.png',
-      }};
+      if (action === 'open') state = {...state, source: cropSource(state.mapsX, state.mapsZ)};
+      if (action === 'recrop' && state.imageName)
+        state = {...state, source: cropSource(state.mapsX, state.mapsZ, selectedCrop)};
       if (action.startsWith('size:')) {
         const [, xText, zText] = action.split(':');
         const nextX = Number(xText), nextZ = Number(zText);
-        if (nextX >= 1 && nextX <= state.mapGridLimit && nextZ >= 1 && nextZ <= state.mapGridLimit) {
-          const limit = state.mode === 1 ? stairMaxHeight(nextX, nextZ) : state.heightRange[1];
-          state = {...state, mapsX: nextX, mapsZ: nextZ,
-            heightRange: state.mode === 1 ? [3, limit] : state.heightRange,
-            maxHeight: state.mode === 1 ? Math.min(state.maxHeight, limit) : state.maxHeight,
-            imageName: state.mapsX === nextX && state.mapsZ === nextZ ? state.imageName : '',
-            previewUrl: state.mapsX === nextX && state.mapsZ === nextZ ? state.previewUrl : ''};
+        if (state.imageName) {
+          state = {...state, source: cropSource(nextX, nextZ, selectedCrop)};
+        } else if (nextX >= 1 && nextX <= state.mapGridLimit && nextZ >= 1 && nextZ <= state.mapGridLimit) {
+          setGrid(state.mode, nextX, nextZ);
         }
       }
       if (action.startsWith('dither:')) {
@@ -115,11 +128,17 @@ export function createPreviewMapArt(publish: (state: MapArtState) => void, notic
         if (next >= 0 && next <= 2) state = {...state, resample: next};
       }
       if (action.startsWith('crop:') && state.source) {
-        const parts = action.split(':');
-        state = {...state, mapsX: Number(parts[5]) || state.mapsX, mapsZ: Number(parts[6]) || state.mapsZ,
-          imageName: state.source.imageName, previewUrl: state.source.url, source: null};
+        const [x, y, width, height, mapsX, mapsZ] = action.slice(5).split(':').map(Number);
+        selectedCrop = {x, y, width, height};
+        const previewUrl = state.source.url;
+        setGrid(cropMode ?? state.mode, mapsX, mapsZ);
+        cropMode = undefined;
+        state = {...state, imageName: 'mountains.png', previewUrl, source: null};
       }
-      if (action === 'cancelCrop') state = {...state, source: null};
+      if (action === 'cancelCrop') {
+        cropMode = undefined;
+        state = {...state, source: null};
+      }
       if (action.startsWith('block:')) {
         const rest = action.slice(6);
         const sep = rest.indexOf(':');

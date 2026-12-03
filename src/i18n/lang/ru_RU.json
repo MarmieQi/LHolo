@@ -132,6 +132,7 @@
   "mapArt.open": "Выбрать изображение",
   "mapArt.export": "Экспортировать .mcstructure",
   "mapArt.cropTitle": "Выбрать область",
+  "mapArt.recrop": "Обрезать заново",
   "mapArt.useCrop": "Использовать эту область",
   "mapArt.source": "Исходное изображение",
   "mapArt.cropHelp": "Перетащите изображение для сдвига, колёсико мыши для масштаба",

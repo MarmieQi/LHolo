@@ -26,7 +26,7 @@ namespace {
 using namespace structure::mapart;
 using nlohmann::json;
 enum class Action {
-    Open, Export, Crop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette,
+    Open, Export, Crop, Recrop, CancelCrop, SelectBlock, ToggleColor, EnableAllColors, ResetPalette,
     SetSize, SetDither, SetResample, SetMode, SetHeight
 };
 
@@ -38,13 +38,20 @@ struct CropSource {
 };
 
 struct SelectedImage {
-    MapArtImage source;
+    CropSource source;
     MapArtCrop crop;
+    bool stair;
     MapPixels pixels;
     MapArtResult art;
-    std::string name;
     std::shared_ptr<std::string const> previewPng;
     std::string previewUrl;
+};
+
+struct CropDraft {
+    CropSource source;
+    std::array<int, 2> maps;
+    std::optional<MapArtCrop> initialCrop;
+    bool stair;
 };
 
 struct ImageWorkResult {
@@ -57,7 +64,7 @@ std::optional<Action> pending, dialogAction;
 ui::StructureFilePicker imagePicker{ui::selectMapArtImage, ui::StructureFileTypes::MapArtImage};
 ui::StructureFilePicker outputPicker{ui::selectMcstructureOutput, ui::StructureFileTypes::Mcstructure};
 std::future<std::optional<ImageWorkResult>> imageWork;
-std::optional<CropSource> cropSource;
+std::optional<CropDraft> cropDraft;
 std::optional<SelectedImage> selected;
 FlatMapPalette palette;
 StairMapPalette stairPalette;
@@ -123,41 +130,41 @@ std::string makePreviewUrl(std::size_t revision) {
 bool busy() { return dialogAction.has_value() || imageWork.valid(); }
 
 template <class ReadPixels>
-void generateImage(ReadPixels readPixels, std::string name, MapArtImage source, MapArtCrop crop) {
+void generateImage(ReadPixels readPixels, CropSource source, MapArtCrop crop, bool stair) {
     status = "mapArt.processing";
     imageWork = std::async(std::launch::async,
-        [readPixels = std::move(readPixels), name = std::move(name), source = std::move(source), crop,
-            stair = stairMode, height = maxHeight,
-            flatColors = stairMode ? FlatMapPalette{} : activePalette(),
-            stairColors = stairMode ? stairPalette : StairMapPalette{}, dither = currentDither(),
+        [readPixels = std::move(readPixels), source = std::move(source), crop, stair, height = maxHeight,
+            flatColors = stair ? FlatMapPalette{} : activePalette(),
+            stairColors = stair ? stairPalette : StairMapPalette{}, dither = stair ? stairDither : flatDither,
             revision = ++previewRevision]() mutable -> std::optional<ImageWorkResult> {
             auto pixels = readPixels();
-            auto art = stair ? makeStairMapArt(pixels, stairColors, height, dither) : makeFlatMapArt(pixels, flatColors, dither);
+            auto art = stair ? makeStairMapArt(pixels, stairColors,
+                std::min(height, stairMaxHeightForGrid(pixels.width / kMapSide, pixels.height / kMapSide)), dither)
+                : makeFlatMapArt(pixels, flatColors, dither);
             auto png = encodeMapArtPreview(art.preview);
+            if (png.empty() || art.indices.empty()) return {};
             art.preview = {};
-            auto previewPng = png.empty() ? nullptr : std::make_shared<std::string const>(std::move(png));
-            auto url = previewPng ? makePreviewUrl(revision) : std::string{};
             return ImageWorkResult{{}, SelectedImage{
-                std::move(source), crop, std::move(pixels), std::move(art),
-                std::move(name), std::move(previewPng), std::move(url)}};
+                std::move(source), crop, stair, std::move(pixels), std::move(art),
+                std::make_shared<std::string const>(std::move(png)), makePreviewUrl(revision)}};
         });
 }
 
-void regenerateImage() {
+void regenerateImage(bool stair) {
     generateImage(
         [pixels = selected->pixels]() mutable { return std::move(pixels); },
-        selected->name, selected->source, selected->crop
+        selected->source, selected->crop, stair
     );
 }
 
-void resampleSelectedImage() {
-    auto const [mapsX, mapsZ] = currentMaps();
+void generateCrop(CropSource const& source, MapArtCrop crop, std::array<int, 2> maps, bool stair) {
+    auto const [mapsX, mapsZ] = maps;
     generateImage(
-        [image = selected->source, crop = selected->crop,
+        [image = source.image, crop,
             width = mapsX * kMapSide, height = mapsZ * kMapSide, mode = resample]() {
             return cropMapArtImage(image, crop, width, height, mode);
         },
-        selected->name, selected->source, selected->crop
+        source, crop, stair
     );
 }
 
@@ -168,7 +175,7 @@ void saveAndRefreshPalette() {
     } catch (std::exception const& error) {
         LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to save palette.json: {}", error.what());
     }
-    if (selected && enabledColorCount() > 0) regenerateImage();
+    if (selected && enabledColorCount() > 0) regenerateImage(stairMode);
     published.clear();
 }
 
@@ -188,15 +195,16 @@ bool queueMapArtIntent(std::string_view request) {
     std::lock_guard lock(mutex);
     if (request == "refresh") { refreshPalette = palette.empty(); published.clear(); return true; }
     if (pending || busy()) return false;
-    if (request == "open" && !cropSource) pending = Action::Open;
-    else if (request == "export" && !cropSource && selected) pending = Action::Export;
-    else if (request == "cancelCrop" && cropSource) pending = Action::CancelCrop;
-    else if (request == "enableAll" && !cropSource) pending = Action::EnableAllColors;
-    else if (request == "resetPalette" && !cropSource) pending = Action::ResetPalette;
-    else if ((request == "mode:0" || request == "mode:1") && !cropSource) {
+    if (request == "open" && !cropDraft) pending = Action::Open;
+    else if (request == "export" && !cropDraft && selected) pending = Action::Export;
+    else if (request == "cancelCrop" && cropDraft) pending = Action::CancelCrop;
+    else if (request == "recrop" && !cropDraft && selected) pending = Action::Recrop;
+    else if (request == "enableAll" && !cropDraft) pending = Action::EnableAllColors;
+    else if (request == "resetPalette" && !cropDraft) pending = Action::ResetPalette;
+    else if ((request == "mode:0" || request == "mode:1") && !cropDraft) {
         requestedStairMode = request == "mode:1";
         pending = Action::SetMode;
-    } else if (request.starts_with("height:") && !cropSource && stairMode) {
+    } else if (request.starts_with("height:") && !cropDraft && stairMode) {
         request.remove_prefix(7);
         int value{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
@@ -204,7 +212,7 @@ bool queueMapArtIntent(std::string_view request) {
             || value < kStairMinHeight || value > currentMaxHeightLimit()) return false;
         requestedMaxHeight = value;
         pending = Action::SetHeight;
-    } else if (request.starts_with("crop:") && cropSource) {
+    } else if (request.starts_with("crop:") && cropDraft) {
         request.remove_prefix(5);
         MapArtCrop crop;
         int nextMapsX{}, nextMapsZ{};
@@ -217,7 +225,7 @@ bool queueMapArtIntent(std::string_view request) {
             if (parsed.ec != std::errc{} || parsed.ptr != field.data() + field.size()) return false;
             request.remove_prefix(field.size() + (end != std::string_view::npos));
         }
-        auto const& image = cropSource->image;
+        auto const& image = cropDraft->source.image;
         if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide
             || crop.width <= 0 || crop.height <= 0 || crop.x < 0 || crop.y < 0
             || crop.x > image.width - crop.width || crop.y > image.height - crop.height)
@@ -225,7 +233,7 @@ bool queueMapArtIntent(std::string_view request) {
         requestedCrop = crop;
         requestedMaps = {nextMapsX, nextMapsZ};
         pending = Action::Crop;
-    } else if (request.starts_with("size:") && !cropSource) {
+    } else if (request.starts_with("size:") && !cropDraft) {
         request.remove_prefix(5);
         int nextMapsX{}, nextMapsZ{};
         int* const fields[]{&nextMapsX, &nextMapsZ};
@@ -240,7 +248,7 @@ bool queueMapArtIntent(std::string_view request) {
         if (nextMapsX < 1 || nextMapsX > kMaxMapGridSide || nextMapsZ < 1 || nextMapsZ > kMaxMapGridSide) return false;
         requestedMaps = {nextMapsX, nextMapsZ};
         pending = Action::SetSize;
-    } else if (request.starts_with("dither:") && !cropSource) {
+    } else if (request.starts_with("dither:") && !cropDraft) {
         request.remove_prefix(7);
         int value{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
@@ -249,7 +257,7 @@ bool queueMapArtIntent(std::string_view request) {
             return false;
         requestedDither = static_cast<MapArtDither>(value);
         pending = Action::SetDither;
-    } else if (request.starts_with("resample:") && !cropSource) {
+    } else if (request.starts_with("resample:") && !cropDraft) {
         request.remove_prefix(9);
         int value{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), value);
@@ -258,7 +266,7 @@ bool queueMapArtIntent(std::string_view request) {
             return false;
         requestedResample = static_cast<MapArtResample>(value);
         pending = Action::SetResample;
-    } else if (request.starts_with("block:") && !cropSource) {
+    } else if (request.starts_with("block:") && !cropDraft) {
         request.remove_prefix(6);
         auto const sep = request.find(':');
         if (sep == std::string_view::npos || sep == 0 || sep + 1 >= request.size()) return false;
@@ -271,7 +279,7 @@ bool queueMapArtIntent(std::string_view request) {
         requestedBlockRgb = rgb;
         requestedBlockId = std::string{blockId};
         pending = Action::SelectBlock;
-    } else if (request.starts_with("toggle:") && !cropSource) {
+    } else if (request.starts_with("toggle:") && !cropDraft) {
         request.remove_prefix(7);
         std::uint32_t rgb{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), rgb);
@@ -286,7 +294,7 @@ bool queueMapArtIntent(std::string_view request) {
 
 bool cancelMapArtCropOnEscape() {
     std::lock_guard lock(mutex);
-    if (!cropSource) return false;
+    if (!cropDraft) return false;
     if (!pending && !busy()) pending = Action::CancelCrop;
     return true;
 }
@@ -309,8 +317,15 @@ void processMapArtActions() {
         auto result = imageWork.get();
         if (!std::exchange(discardImage, false)) {
             if (result) {
-                if (result->selected) selected = std::move(result->selected);
-                cropSource = std::move(result->crop);
+                if (result->selected) {
+                    selected = std::move(result->selected);
+                    stairMode = selected->stair;
+                    currentMaps() = {selected->pixels.width / kMapSide, selected->pixels.height / kMapSide};
+                    if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
+                    cropDraft.reset();
+                } else if (result->crop) {
+                    cropDraft = CropDraft{std::move(*result->crop), currentMaps(), std::nullopt, stairMode};
+                }
                 status = {};
             } else {
                 status = "mapArt.imageFailed";
@@ -348,55 +363,64 @@ void processMapArtActions() {
         if (imagePicker.start({})) dialogAction = *action;
         else status = "mapArt.dialogFailed";
         break;
-    case Action::Crop: {
-        if (enabledColorCount() == 0) break;
-        currentMaps() = requestedMaps;
-        if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
-        auto const [mapsX, mapsZ] = currentMaps();
-        generateImage([image = cropSource->image, crop = requestedCrop,
-                          width = mapsX * kMapSide, height = mapsZ * kMapSide, mode = resample]() {
-            return cropMapArtImage(image, crop, width, height, mode);
-        }, cropSource->name, cropSource->image, requestedCrop);
+    case Action::Crop:
+        if (enabledColorCount() != 0) generateCrop(cropDraft->source, requestedCrop, requestedMaps, cropDraft->stair);
         break;
-    }
-    case Action::SetMode:
-        if (stairMode != requestedStairMode) {
+    case Action::Recrop:
+        cropDraft = CropDraft{selected->source, currentMaps(), selected->crop, stairMode};
+        break;
+    case Action::SetMode: {
+        if (stairMode == requestedStairMode) break;
+        if (!selected) {
             stairMode = requestedStairMode;
-            auto const [mapsX, mapsZ] = currentMaps();
-            if (selected && selected->pixels.width == mapsX * kMapSide && selected->pixels.height == mapsZ * kMapSide)
-                regenerateImage();
-            else
-                selected.reset();
+            break;
+        }
+        if (enabledColorCount() == 0) {
+            status = "mapArt.noColors";
+            break;
+        }
+        auto const targetMaps = requestedStairMode ? stairMaps : flatMaps;
+        auto const [mapsX, mapsZ] = targetMaps;
+        auto const [oldX, oldZ] = currentMaps();
+        if (targetMaps == currentMaps()) {
+            regenerateImage(requestedStairMode);
+        } else if (mapsX * oldZ == mapsZ * oldX) {
+            generateCrop(selected->source, selected->crop, targetMaps, requestedStairMode);
+        } else {
+            cropDraft = CropDraft{selected->source, targetMaps, selected->crop, requestedStairMode};
         }
         break;
+    }
     case Action::SetHeight:
         if (maxHeight != requestedMaxHeight) {
             maxHeight = requestedMaxHeight;
-            if (selected) regenerateImage();
+            if (selected) regenerateImage(stairMode);
         }
         break;
     case Action::SetSize:
         if (currentMaps() != requestedMaps) {
-            currentMaps() = requestedMaps;
-            if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
-            selected.reset();
-            published.clear();
+            if (selected) {
+                cropDraft = CropDraft{selected->source, requestedMaps, selected->crop, stairMode};
+            } else {
+                currentMaps() = requestedMaps;
+                if (stairMode) maxHeight = std::min(maxHeight, currentMaxHeightLimit());
+            }
         }
         break;
     case Action::SetDither:
         if (currentDither() != requestedDither) {
             currentDither() = requestedDither;
-            if (selected) regenerateImage();
+            if (selected) regenerateImage(stairMode);
         }
         break;
     case Action::SetResample:
         if (resample != requestedResample) {
             resample = requestedResample;
-            if (selected) resampleSelectedImage();
+            if (selected) generateCrop(selected->source, selected->crop, currentMaps(), stairMode);
         }
         break;
     case Action::CancelCrop:
-        cropSource.reset();
+        cropDraft.reset();
         break;
     case Action::Export:
         if (outputPicker.start(L"mapart.mcstructure"))
@@ -453,13 +477,22 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
         {"dither", static_cast<int>(currentDither())}, {"resample", static_cast<int>(resample)},
         {"mode", stairMode ? 1 : 0}, {"maxHeight", maxHeight}, {"heightRange", {kStairMinHeight, currentMaxHeightLimit()}},
         {"status", status},
-        {"imageName", selected ? selected->name : ""},
+        {"imageName", selected ? selected->source.name : ""},
         {"previewUrl", selected ? selected->previewUrl : ""},
-        {"source", cropSource ? json{
-            {"url", cropSource->url}, {"width", cropSource->image.width}, {"height", cropSource->image.height},
-            {"imageName", cropSource->name}
-        } : json(nullptr)}
+        {"source", nullptr}
     };
+    if (cropDraft) {
+        auto const& source = cropDraft->source;
+        state["source"] = {
+            {"url", source.url}, {"width", source.image.width}, {"height", source.image.height},
+            {"mapsX", cropDraft->maps[0]}, {"mapsZ", cropDraft->maps[1]},
+        };
+        if (auto const& crop = cropDraft->initialCrop) {
+            state["source"]["initialCrop"] = {
+                {"x", crop->x}, {"y", crop->y}, {"width", crop->width}, {"height", crop->height},
+            };
+        }
+    }
     auto summary = state.dump();
     if (!force && published == summary) return {};
     published = std::move(summary);
@@ -489,7 +522,7 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
 
 std::shared_ptr<std::string const> mapArtResource(std::string_view url) {
     std::lock_guard lock(mutex);
-    if (cropSource && cropSource->url == url) return cropSource->png;
+    if (cropDraft && cropDraft->source.url == url) return cropDraft->source.png;
     if (selected && selected->previewUrl == url) return selected->previewPng;
     return nullptr;
 }
@@ -502,7 +535,7 @@ void resetMapArtBindings() {
     refreshPalette = false;
     dialogAction.reset();
     discardImage = imageWork.valid();
-    cropSource.reset();
+    cropDraft.reset();
     status = {};
     published.clear();
 }

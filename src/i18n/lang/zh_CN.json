@@ -132,6 +132,7 @@
   "mapArt.open": "选择图片",
   "mapArt.export": "导出 .mcstructure",
   "mapArt.cropTitle": "选取图片区域",
+  "mapArt.recrop": "重新裁剪",
   "mapArt.useCrop": "使用此区域",
   "mapArt.source": "原图",
   "mapArt.cropHelp": "拖动图片移动位置，滚动滚轮缩放大小",

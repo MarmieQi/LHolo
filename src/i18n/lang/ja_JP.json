@@ -132,6 +132,7 @@
   "mapArt.open": "画像を選択",
   "mapArt.export": ".mcstructure をエクスポート",
   "mapArt.cropTitle": "画像の範囲を選択",
+  "mapArt.recrop": "切り抜き直す",
   "mapArt.useCrop": "この範囲を使う",
   "mapArt.source": "元の画像",
   "mapArt.cropHelp": "画像をドラッグして移動、マウスホイールで拡大・縮小",

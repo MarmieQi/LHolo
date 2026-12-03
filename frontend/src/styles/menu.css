@@ -476,6 +476,7 @@
 .lholo-map-art-block-option-name { flex:1; min-width:0; color:#f5f5f5; font-size:0.9rem; overflow-wrap:anywhere; }
 
 .lholo-map-art-label-row { display:flex; flex-direction:row; align-items:center; }
+.lholo-map-art-source-actions > .lholo-button + .lholo-button { margin-left:0.5rem; }
 .lholo-map-art-help-btn { display:flex; align-items:center; justify-content:center; width:1.25rem; height:1.25rem; margin-left:0.4rem; border-radius:0.22rem; background-color:#222222; border:0.06rem solid #303030; flex-shrink:0; }
 .lholo-map-art-help-btn.lholo-control-hovered, .lholo-map-art-help-btn.lholo-control-focused { background-color:#282828; border-color:#3a3a3a; }
 .lholo-map-art-help-btn.lholo-control-pressed { background-color:#333333; }
@@ -491,8 +492,8 @@
 .lholo-map-art-crop-header, .lholo-map-art-crop-footer { display:flex; flex-shrink:0; flex-direction:row; align-items:center; justify-content:space-between; padding:0.65rem 1.1rem; }
 .lholo-map-art-crop-header { border-bottom:0.06rem solid #323235; }
 .lholo-map-art-preview-modal .lholo-map-art-crop-header { height:3.25rem; padding:0 0 0 1.25rem; }
+.lholo-map-art-preview-size { margin-left:0.85rem; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .lholo-map-art-crop-footer { border-top:0.06rem solid #323235; }
-.lholo-map-art-file-name { margin-left:0.85rem; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .lholo-map-art-size-stepper { flex-direction:row; align-items:center; flex-shrink:0; }
 .lholo-map-art-axis-stepper { flex-direction:row; align-items:center; }
 .lholo-map-art-axis-value { display:flex; align-items:center; justify-content:center; width:1.8rem; margin:0 0.15rem; text-align:center; font-size:0.9rem; color:#f5f5f5; }

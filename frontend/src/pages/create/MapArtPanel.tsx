@@ -61,7 +61,11 @@ export function MapArtPanel({labels, mapArt}: {
     </LHoloSectionGroup>
     <LHoloSectionGroup>
       <LHoloSettingRow label={labels['mapArt.source']} hint={state?.imageName || labels['mapArt.emptyImage']}>
-        <LHoloButton label={labels['mapArt.open']} disabled={!ready || enabledCount === 0} onClick={() => submit('open')} />
+        <div className="lholo-file-row lholo-map-art-source-actions">
+          {state?.imageName && <LHoloButton label={labels['mapArt.recrop']} disabled={!ready || enabledCount === 0}
+            onClick={() => submit('recrop')} />}
+          <LHoloButton label={labels['mapArt.open']} disabled={!ready || enabledCount === 0} onClick={() => submit('open')} />
+        </div>
       </LHoloSettingRow>
       <LHoloSettingRow
         label={<div className="lholo-map-art-label-row">

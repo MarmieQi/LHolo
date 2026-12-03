@@ -3,6 +3,7 @@ import './bridge';
 export type MapArtAction =
   | 'refresh'
   | 'open'
+  | 'recrop'
   | 'export'
   | 'cancelCrop'
   | 'enableAll'
@@ -30,11 +31,20 @@ export interface MapArtColor {
   disabled?: boolean;
 }
 
+export interface CropArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface MapArtSource {
   url: string;
   width: number;
   height: number;
-  imageName: string;
+  mapsX: number;
+  mapsZ: number;
+  initialCrop?: CropArea;
 }
 
 export interface MapArtState {

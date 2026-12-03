@@ -1,20 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { MapArtSource } from '../../platform/mapArtBridge';
+import type { CropArea, MapArtSource } from '../../platform/mapArtBridge';
 
-export interface CropArea {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export function centeredCropArea(sourceWidth: number, sourceHeight: number, mapsX: number, mapsZ: number): CropArea {
-  const unit = Math.min(sourceWidth / mapsX, sourceHeight / mapsZ);
+export function fitCropArea(sourceWidth: number, sourceHeight: number, mapsX: number, mapsZ: number,
+  previous?: CropArea): CropArea {
+  const maxUnit = Math.min(sourceWidth / mapsX, sourceHeight / mapsZ);
+  if (previous && Math.abs(previous.width * mapsZ - previous.height * mapsX) <= Math.max(mapsX, mapsZ)) {
+    return previous;
+  }
+  const unit = previous
+    ? Math.min(maxUnit, Math.sqrt((previous.width * previous.height) / (mapsX * mapsZ)))
+    : maxUnit;
   const width = Math.max(1, Math.min(sourceWidth, Math.floor(unit * mapsX)));
   const height = Math.max(1, Math.min(sourceHeight, Math.floor(unit * mapsZ)));
+  const centerX = previous ? previous.x + previous.width / 2 : sourceWidth / 2;
+  const centerY = previous ? previous.y + previous.height / 2 : sourceHeight / 2;
   return {
-    x: Math.floor((sourceWidth - width) / 2),
-    y: Math.floor((sourceHeight - height) / 2),
+    x: clampFloat(Math.floor(centerX - width / 2), 0, sourceWidth - width),
+    y: clampFloat(Math.floor(centerY - height / 2), 0, sourceHeight - height),
     width,
     height,
   };
@@ -100,13 +102,12 @@ function clampImagePosition(
   };
 }
 
-function centeredImageView(geo: StageGeometry, sourceWidth: number, sourceHeight: number): ImageView {
-  const imgWidth = sourceWidth * geo.coverScale;
-  const imgHeight = sourceHeight * geo.coverScale;
+function imageViewForCrop(geo: StageGeometry, crop: CropArea): ImageView {
+  const scale = Math.max(geo.frameWidth / crop.width, geo.frameHeight / crop.height);
   return {
-    zoom: 1,
-    imgLeft: geo.frameLeft + (geo.frameWidth - imgWidth) / 2,
-    imgTop: geo.frameTop + (geo.frameHeight - imgHeight) / 2,
+    zoom: geo.coverScale > 0 ? scale / geo.coverScale : 1,
+    imgLeft: geo.frameLeft + geo.frameWidth / 2 - (crop.x + crop.width / 2) * scale,
+    imgTop: geo.frameTop + geo.frameHeight / 2 - (crop.y + crop.height / 2) * scale,
   };
 }
 
@@ -194,8 +195,9 @@ function resizeFrameByHandle(
   };
 }
 
-export function MapArtCrop({source, label, enabled, mapsX, mapsZ, onScale, onCrop, onDragging}: {
+export function MapArtCrop({source, initialArea, label, enabled, mapsX, mapsZ, onScale, onCrop, onDragging}: {
   source: MapArtSource;
+  initialArea: CropArea;
   label: string;
   enabled: boolean;
   mapsX: number;
@@ -211,7 +213,7 @@ export function MapArtCrop({source, label, enabled, mapsX, mapsZ, onScale, onCro
   const {width: sourceWidth, height: sourceHeight} = source;
 
   const geo = computeStageGeometry(stageSize.width, stageSize.height, sourceWidth, sourceHeight, mapsX, mapsZ);
-  const activeView = view ?? centeredImageView(geo, sourceWidth, sourceHeight);
+  const activeView = view ?? imageViewForCrop(geo, initialArea);
   const viewScale = geo.coverScale * activeView.zoom;
   const imgWidth = sourceWidth * viewScale;
   const imgHeight = sourceHeight * viewScale;
@@ -221,11 +223,6 @@ export function MapArtCrop({source, label, enabled, mapsX, mapsZ, onScale, onCro
   const displayFrame: FrameRect = frameDraft ?? {
     left: geo.frameLeft, top: geo.frameTop, width: geo.frameWidth, height: geo.frameHeight,
   };
-
-  useEffect(() => {
-    setView(null);
-    setFrameDraft(null);
-  }, [source.url, mapsX, mapsZ]);
 
   useEffect(() => {
     const node = stage.current;

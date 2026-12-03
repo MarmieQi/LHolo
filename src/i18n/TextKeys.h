@@ -162,6 +162,7 @@
     LHOLO_TEXT_KEY("mapArt.open", MapArtOpen, "")            \
     LHOLO_TEXT_KEY("mapArt.export", MapArtExport, "")            \
     LHOLO_TEXT_KEY("mapArt.cropTitle", MapArtCropTitle, "")           \
+    LHOLO_TEXT_KEY("mapArt.recrop", MapArtRecrop, "")                 \
     LHOLO_TEXT_KEY("mapArt.useCrop", MapArtUseCrop, "")           \
     LHOLO_TEXT_KEY("mapArt.source", MapArtSource, "")           \
     LHOLO_TEXT_KEY("mapArt.cropHelp", MapArtCropHelp, "")           \

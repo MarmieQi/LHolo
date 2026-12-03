@@ -138,7 +138,7 @@ export function LHoloMenu({
     />
     <ExperimentalInfoModal labels={labels} experimental={experimental} />
     {cropSource && <MapArtCropModal key={cropSource.url} labels={labels} source={cropSource}
-      initialMapsX={mapArt.state?.mapsX ?? 1} initialMapsZ={mapArt.state?.mapsZ ?? 1}
+      status={mapArt.state?.status}
       maxSide={mapArt.state?.mapGridLimit ?? 1} busy={!!mapArt.state?.busy} submit={mapArt.submit} />}
     {!cropSource && mapArt.mapPreviewOpen && !!mapArt.state?.previewUrl && <MapArtPreviewModal
       labels={labels} previewUrl={mapArt.state.previewUrl}
