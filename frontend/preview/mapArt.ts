@@ -36,7 +36,7 @@ function previewShades(rgb: number): readonly [number, number, number] {
 }
 
 export function createPreviewMapArt(publish: (state: MapArtState) => void, notice: (text: string) => void) {
-  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, mapGridLimit: 8, dither: 3, resample: 1, mode: 0, maxHeight: 128, heightRange: [3, 320], palette: [
+  let state: MapArtState = {busy: false, mapsX: 1, mapsZ: 1, mapGridLimit: 20, dither: 3, resample: 1, mode: 0, maxHeight: 128, heightRange: [3, 320], palette: [
     {rgb: 0x1a1a1a, shades: previewShades(0x1a1a1a), block: 'minecraft:black_concrete', name: '黑色混凝土', blocks: [
       {id: 'minecraft:black_concrete', name: '黑色混凝土'},
       {id: 'minecraft:black_wool', name: '黑色羊毛'},
