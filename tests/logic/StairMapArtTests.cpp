@@ -1,4 +1,5 @@
 #include "MapArtTestIndices.h"
+#include "structure/mapart/2d/FlatMapPalette.h"
 #include "structure/mapart/3d/StairMapArt.h"
 #include "structure/mapart/MapArtColorSpace.h"
 
@@ -12,11 +13,30 @@ int runStairMapArtTests() {
         || palette.shades[2].front().rgb != 0xffffff)
         throw std::runtime_error("The three shades must use Bedrock map multipliers");
 
-    auto const colliding = buildStairMapPalette({
+    std::vector<MapArtMaterial> const materials{
         {"first", {0.5f, 0.5f, 0.5f}}, {"second", {0.502f, 0.502f, 0.502f}},
-    });
+    };
+    auto const groups = groupStairMapColors(materials);
+    if (buildFlatMapPalette(materials).size() != 1 || groups.size() != 2
+        || groups[0].rgb != 0x7f7f7f || groups[1].rgb != 0x808080)
+        throw std::runtime_error("3D color groups must use base RGB even if their flat RGB matches");
+    auto const colliding = buildStairMapPalette({groups[0].selectedMaterial(), groups[1].selectedMaterial()});
     if (colliding.shades[1].size() != 1 || colliding.shades[2].size() != 2)
         throw std::runtime_error("A flat RGB collision must not remove a distinct bright shade");
+
+    auto substitutes = groupStairMapColors({
+        {"first", {1.1f / 255, 1.1f / 255, 1.1f / 255}},
+        {"second", {1.9f / 255, 1.9f / 255, 1.9f / 255}},
+    });
+    if (substitutes.size() != 1 || substitutes.front().blocks.size() != 2)
+        throw std::runtime_error("Blocks with the same base RGB must remain selectable in one 3D group");
+    auto& group = substitutes.front();
+    group.block = "second";
+    auto const& material = group.selectedMaterial();
+    auto const swatches = stairMapShades(material);
+    auto const changed = makeStairMapArt({1, 1, {0x010101}}, buildStairMapPalette({material}), 3);
+    if (swatches[1] != 0x010101 || changed.preview.rgb.front() != swatches[1] || changed.palette.front() != "second")
+        throw std::runtime_error("The selected block must supply the 3D swatches and preview RGB");
 
     MapPixels const image{2, 3, {0xffffff, 0xb4b4b4, 0xdcdcdc, 0xdcdcdc, 0xb4b4b4, 0xffffff}};
     auto const stairs = makeStairMapArt(image, palette, 3);

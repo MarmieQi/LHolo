@@ -11,7 +11,7 @@ namespace lholo::structure::mapart {
 inline constexpr int kPaletteConfigVersion = 1;
 
 struct PaletteConfig {
-    // Keyed by base map RGB (255/255 mMapColor), shared across 2D and 3D modes.
+    // Keyed by base map RGB (255/255 mMapColor) of the color group.
     std::map<std::uint32_t, std::string> blocks;
     std::set<std::uint32_t> disabled;
     bool operator==(PaletteConfig const&) const = default;

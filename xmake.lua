@@ -40,7 +40,7 @@ rule_end()
 
 add_repositories("levimc-repo " .. (get_config("levimc_repo") or "https://github.com/LiteLDev/xmake-repo.git"))
 
-add_requires("levilamina 26.60.0", {configs = {target_type = get_config("target_type") or "client"}})
+add_requires("levilamina 26.60.*", {configs = {target_type = get_config("target_type") or "client"}})
 add_requires("levibuildscript")
 add_requires("zlib")
 

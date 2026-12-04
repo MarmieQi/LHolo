@@ -88,8 +88,8 @@ int runFlatMapArtTests() {
         {"minecraft:white_wool", {1.0f, 1.0f, 1.0f}},
     });
     if (built.size() != 1 || built.front().blocks.size() != 2 || built.front().rgb != 0xdcdcdc
-        || built.front().baseRgb != 0xffffff || shadedMapRgb(built.front().rawRgb, 180) != 0xb4b4b4)
-        throw std::runtime_error("Built flat palette must group substitutes and preserve raw RGB for 3D shades");
+        || built.front().baseRgb != 0xffffff || built.front().block != "minecraft:white_concrete")
+        throw std::runtime_error("Built flat palette must group substitutes and preserve the preferred block");
 
     auto const tempDir = std::filesystem::temp_directory_path() / "lholo_palette_store_tests";
     std::filesystem::remove_all(tempDir);

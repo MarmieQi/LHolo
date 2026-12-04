@@ -67,9 +67,10 @@ std::future<std::optional<ImageWorkResult>> imageWork;
 std::future<bool> exportWork;
 std::optional<CropDraft> cropDraft;
 std::optional<SelectedImage> selected;
-FlatMapPalette palette;
+FlatMapPalette flatColors;
+MapArtColorGroups stairColors;
 StairMapPalette stairPalette;
-PaletteConfig paletteConfig;
+PaletteConfig flatConfig, stairConfig;
 std::size_t sourceRevision{}, previewRevision{};
 MapArtCrop requestedCrop;
 std::array<int, 2> flatMaps{1, 1}, stairMaps{1, 1}, requestedMaps{1, 1};
@@ -86,40 +87,49 @@ std::string published;
 
 auto& currentMaps() { return stairMode ? stairMaps : flatMaps; }
 auto& currentDither() { return stairMode ? stairDither : flatDither; }
+auto& currentColors() { return stairMode ? stairColors : flatColors; }
+auto& currentPaletteConfig() { return stairMode ? stairConfig : flatConfig; }
 
-std::filesystem::path paletteConfigPath() {
-    return LHolo::getInstance().getSelf().getConfigDir() / "palette.json";
+std::filesystem::path paletteConfigPath(bool stair) {
+    return LHolo::getInstance().getSelf().getConfigDir() / (stair ? "palette-3d.json" : "palette.json");
 }
 
 void rebuildStairPalette() {
     std::vector<MapArtMaterial> active;
-    active.reserve(palette.size());
-    for (auto const& color : palette)
-        if (!color.disabled) active.push_back({color.block, color.rawRgb});
+    active.reserve(stairColors.size());
+    for (auto const& color : stairColors)
+        if (!color.disabled) active.push_back(color.selectedMaterial());
     stairPalette = buildStairMapPalette(active);
 }
 
-void applyPaletteConfig() {
-    for (auto& color : palette) {
+PaletteConfig loadColorGroupConfig(MapArtColorGroups& colors, bool stair) {
+    auto const path = paletteConfigPath(stair);
+    PaletteConfig paletteConfig;
+    try {
+        paletteConfig = loadPaletteConfig(path);
+    } catch (std::exception const& error) {
+        LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to load {}: {}", path.filename().string(), error.what());
+    }
+    for (auto& color : colors) {
         auto const it = paletteConfig.blocks.find(color.baseRgb);
         if (it != paletteConfig.blocks.end()
-            && std::ranges::find(color.blocks, it->second) != color.blocks.end())
+            && std::ranges::find(color.blocks, it->second, &MapArtMaterial::block) != color.blocks.end())
             color.block = it->second;
         color.disabled = paletteConfig.disabled.contains(color.baseRgb);
     }
-    rebuildStairPalette();
+    return paletteConfig;
 }
 
-FlatMapPalette activePalette() {
+FlatMapPalette activeFlatPalette() {
     FlatMapPalette active;
-    active.reserve(palette.size());
-    for (auto const& color : palette)
+    active.reserve(flatColors.size());
+    for (auto const& color : flatColors)
         if (!color.disabled) active.push_back(color);
     return active;
 }
 
 std::size_t enabledColorCount() {
-    return static_cast<std::size_t>(std::ranges::count_if(palette, [](FlatMapColor const& c) { return !c.disabled; }));
+    return static_cast<std::size_t>(std::ranges::count(currentColors(), false, &MapArtColorGroup::disabled));
 }
 
 std::string makePreviewUrl(std::size_t revision) {
@@ -133,12 +143,12 @@ void generateImage(ReadPixels readPixels, CropSource source, MapArtCrop crop, bo
     status = "mapArt.processing";
     imageWork = std::async(std::launch::async,
         [readPixels = std::move(readPixels), source = std::move(source), crop, stair, height = maxHeight,
-            flatColors = stair ? FlatMapPalette{} : activePalette(),
-            stairColors = stair ? stairPalette : StairMapPalette{}, dither = stair ? stairDither : flatDither,
+            flatPalette = stair ? FlatMapPalette{} : activeFlatPalette(),
+            stairPalette = stair ? stairPalette : StairMapPalette{}, dither = stair ? stairDither : flatDither,
             revision = ++previewRevision]() mutable -> std::optional<ImageWorkResult> {
             auto pixels = readPixels();
-            auto art = stair ? makeStairMapArt(pixels, stairColors, height, dither)
-                : makeFlatMapArt(pixels, flatColors, dither);
+            auto art = stair ? makeStairMapArt(pixels, stairPalette, height, dither)
+                : makeFlatMapArt(pixels, flatPalette, dither);
             auto png = encodeMapArtPreview(art.preview);
             if (png.empty() || art.palette.empty()) return {};
             if (stair) art.preview = {};
@@ -167,11 +177,12 @@ void generateCrop(CropSource const& source, MapArtCrop crop, std::array<int, 2> 
 }
 
 void saveAndRefreshPalette() {
-    rebuildStairPalette();
+    if (stairMode) rebuildStairPalette();
+    auto const path = paletteConfigPath(stairMode);
     try {
-        savePaletteConfig(paletteConfigPath(), paletteConfig);
+        savePaletteConfig(path, currentPaletteConfig());
     } catch (std::exception const& error) {
-        LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to save palette.json: {}", error.what());
+        LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to save {}: {}", path.filename().string(), error.what());
     }
     if (selected && enabledColorCount() > 0) regenerateImage(stairMode);
     published.clear();
@@ -191,6 +202,7 @@ std::optional<ImageWorkResult> openImage(std::filesystem::path const& path, std:
 
 bool queueMapArtIntent(std::string_view request) {
     std::lock_guard lock(mutex);
+    auto const& palette = currentColors();
     if (request == "refresh") { refreshPalette = palette.empty(); published.clear(); return true; }
     if (pending || busy()) return false;
     if (request == "open" && !cropDraft) pending = Action::Open;
@@ -272,8 +284,8 @@ bool queueMapArtIntent(std::string_view request) {
         auto const parsed = std::from_chars(request.data(), request.data() + sep, rgb);
         if (parsed.ec != std::errc{} || parsed.ptr != request.data() + sep) return false;
         auto const blockId = request.substr(sep + 1);
-        auto const it = std::ranges::find(palette, rgb, &FlatMapColor::rgb);
-        if (it == palette.end() || std::ranges::find(it->blocks, blockId) == it->blocks.end()) return false;
+        auto const it = std::ranges::find(palette, rgb, &MapArtColorGroup::rgb);
+        if (it == palette.end() || std::ranges::find(it->blocks, blockId, &MapArtMaterial::block) == it->blocks.end()) return false;
         requestedBlockRgb = rgb;
         requestedBlockId = std::string{blockId};
         pending = Action::SelectBlock;
@@ -282,7 +294,7 @@ bool queueMapArtIntent(std::string_view request) {
         std::uint32_t rgb{};
         auto const parsed = std::from_chars(request.data(), request.data() + request.size(), rgb);
         if (parsed.ec != std::errc{} || parsed.ptr != request.data() + request.size()) return false;
-        auto const it = std::ranges::find(palette, rgb, &FlatMapColor::rgb);
+        auto const it = std::ranges::find(palette, rgb, &MapArtColorGroup::rgb);
         if (it == palette.end() || (!it->disabled && enabledColorCount() <= 1)) return false;
         requestedBlockRgb = rgb;
         pending = Action::ToggleColor;
@@ -299,15 +311,15 @@ bool cancelMapArtCropOnEscape() {
 
 void processMapArtActions() {
     std::lock_guard lock(mutex);
+    auto& palette = currentColors();
+    auto& paletteConfig = currentPaletteConfig();
     if (std::exchange(refreshPalette, false)) {
-        palette = buildFlatMapPalette(collectMapArtMaterials());
-        try {
-            paletteConfig = loadPaletteConfig(paletteConfigPath());
-        } catch (std::exception const& error) {
-            LHolo::getInstance().getSelf().getLogger().warn("[mapart] Failed to load palette.json: {}", error.what());
-            paletteConfig = {};
-        }
-        applyPaletteConfig();
+        auto const materials = collectMapArtMaterials();
+        flatColors = buildFlatMapPalette(materials);
+        stairColors = groupStairMapColors(materials);
+        flatConfig = loadColorGroupConfig(flatColors, false);
+        stairConfig = loadColorGroupConfig(stairColors, true);
+        rebuildStairPalette();
         status = palette.empty() ? "mapArt.noColors" : "";
     }
 
@@ -428,10 +440,10 @@ void processMapArtActions() {
         else status = "mapArt.dialogFailed";
         break;
     case Action::SelectBlock: {
-        auto const it = std::ranges::find(palette, requestedBlockRgb, &FlatMapColor::rgb);
+        auto const it = std::ranges::find(palette, requestedBlockRgb, &MapArtColorGroup::rgb);
         if (it == palette.end()) break;
         it->block = std::move(requestedBlockId);
-        if (!it->blocks.empty() && it->block == it->blocks.front())
+        if (it->block == it->blocks.front().block)
             paletteConfig.blocks.erase(it->baseRgb);
         else
             paletteConfig.blocks[it->baseRgb] = it->block;
@@ -439,7 +451,7 @@ void processMapArtActions() {
         break;
     }
     case Action::ToggleColor: {
-        auto const it = std::ranges::find(palette, requestedBlockRgb, &FlatMapColor::rgb);
+        auto const it = std::ranges::find(palette, requestedBlockRgb, &MapArtColorGroup::rgb);
         if (it == palette.end() || (!it->disabled && enabledColorCount() <= 1)) break;
         it->disabled = !it->disabled;
         if (it->disabled)
@@ -458,7 +470,7 @@ void processMapArtActions() {
     case Action::ResetPalette: {
         for (auto& color : palette) {
             color.disabled = false;
-            if (!color.blocks.empty()) color.block = color.blocks.front();
+            color.block = color.blocks.front().block;
         }
         paletteConfig.blocks.clear();
         paletteConfig.disabled.clear();
@@ -471,6 +483,7 @@ void processMapArtActions() {
 std::optional<std::string> takeMapArtUpdate(bool force) {
     std::lock_guard lock(mutex);
     auto const [mapsX, mapsZ] = currentMaps();
+    auto const& palette = currentColors();
     auto state = json{
         {"busy", busy()}, {"paletteSize", palette.size()},
         {"mapsX", mapsX}, {"mapsZ", mapsZ}, {"mapGridLimit", kMaxMapGridSide},
@@ -501,19 +514,21 @@ std::optional<std::string> takeMapArtUpdate(bool force) {
     for (auto const& color : palette) {
         auto blocks = json::array();
         std::string selectedName;
-        for (auto const& id : color.blocks) {
+        for (auto const& material : color.blocks) {
+            auto const& id = material.block;
             auto name = block::localizedBlockName(id, locale);
             if (id == color.block) selectedName = name;
             blocks.push_back({{"id", id}, {"name", std::move(name)}});
         }
-        colors.push_back({
+        auto entry = json{
             {"rgb", color.rgb},
-            {"shades", {shadedMapRgb(color.rawRgb, 180), color.rgb, color.baseRgb}},
             {"block", color.block},
             {"name", std::move(selectedName)},
             {"blocks", std::move(blocks)},
             {"disabled", color.disabled},
-        });
+        };
+        if (stairMode) entry["shades"] = stairMapShades(color.selectedMaterial());
+        colors.push_back(std::move(entry));
     }
     state["palette"] = std::move(colors);
     state.erase("paletteSize");
@@ -549,10 +564,11 @@ void shutdownMapArtBindings() {
     exportWork = {};
     status = {};
     selected.reset();
-    palette.clear();
+    flatColors.clear();
+    stairColors.clear();
     stairPalette = {};
-    paletteConfig.blocks.clear();
-    paletteConfig.disabled.clear();
+    flatConfig = {};
+    stairConfig = {};
 }
 
 }

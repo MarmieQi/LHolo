@@ -7,10 +7,10 @@ namespace lholo::structure::mapart {
 
 StairMapPalette buildStairMapPalette(std::vector<MapArtMaterial> const& materials) {
     StairMapPalette palette;
-    constexpr std::array brightness{180, 220, 255};
     for (auto const& material : materials) {
-        for (std::size_t shade = 0; shade < brightness.size(); ++shade)
-            palette.shades[shade].push_back({shadedMapRgb(material.rgb, brightness[shade]), palette.blocks.size()});
+        auto const shades = stairMapShades(material);
+        for (std::size_t shade = 0; shade < shades.size(); ++shade)
+            palette.shades[shade].push_back({shades[shade], palette.blocks.size()});
         palette.blocks.push_back(material.block);
     }
     for (auto& colors : palette.shades) {
