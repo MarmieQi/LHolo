@@ -180,8 +180,12 @@ void placeOne(Request const& request, Player& player, std::optional<projection::
         bool const liquid = type.mMaterial->mLiquid;
         if (liquid && state().localLiquidsDisabled()) continue;
         auto const& actual = region.getBlock(cell);
-        Block const* placement = &target;
-        Block const* materialBlock = &target;
+        Block const* placement = block::placeableBlock(target);
+        if (!placement) {
+            report(Diagnostic::Unsupported, cell, target, now);
+            continue;
+        }
+        Block const* materialBlock = placement;
         bool mergingSlab = false;
         if (block::isDoubleSlab(target)) {
             auto const single = Block::tryGetFromRegistry(static_cast<SlabBlock const&>(type).mOtherSlab);

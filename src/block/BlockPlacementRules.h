@@ -60,6 +60,13 @@ struct PlacementPart {
     return name;
 }
 
+// Converts a runtime-only block variant (e.g. powered_repeater, lit_furnace)
+// into its placeable base block while preserving shared player-controlled
+// states (direction, delay, mode) via Bedrock's native BlockType::mStates.
+// Returns nullptr for non-placeable derived blocks (piston arms, moving_block,
+// bubble_column).
+[[nodiscard]] Block const* placeableBlock(Block const& block);
+
 // Maps a placeable block name to a differently named inventory item. An empty
 // result means the block and its inventory item use the same name.
 [[nodiscard]] inline std::string_view placementItemName(std::string_view blockName) {

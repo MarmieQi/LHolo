@@ -10,6 +10,7 @@
 
 #include "mc/world/item/ItemInstance.h"
 #include "mc/world/item/SaveContext.h"
+#include "mc/deps/core/string/HashedString.h"
 #include "mc/deps/nbt/CompoundTag.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/item/BannerItem.h"
@@ -20,6 +21,8 @@
 #include "mc/world/Direction.h"
 #include "mc/world/level/block/VanillaStates.h"
 #include "mc/world/level/block/components/BlockMultiBlockComponent.h"
+#include "mc/world/level/block/states/BlockState.h"
+#include "mc/world/level/block/states/BlockStateInstance.h"
 #include "mc/world/level/block/states/BuiltInBlockStates.h"
 #include "mc/world/level/material/Material.h"
 
@@ -37,6 +40,23 @@ bool sameLiquid(Block const& first, Block const& second) {
     auto const& left = *first.getBlockType().mMaterial;
     auto const& right = *second.getBlockType().mMaterial;
     return left.mLiquid && right.mLiquid && left == right;
+}
+
+Block const* placeableBlock(Block const& block) {
+    auto const& name = block.getTypeName();
+    if (materialKey(name).empty()) return nullptr;
+    auto const baseName = placeableBaseName(name);
+    if (baseName == name) return &block;
+    auto const base = Block::tryGetFromRegistry(HashedString{baseName});
+    if (!base) return nullptr;
+    Block const* resolved = &*base;
+    for (auto const& [stateId, instance] : base->getBlockType().mStates.get()) {
+        if (instance.mState->mName->getString() == "output_lit_bit") continue;
+        if (auto const value = block.getState<int>(stateId)) {
+            if (auto const next = resolved->setState(stateId, *value)) resolved = &*next;
+        }
+    }
+    return resolved;
 }
 
 PlacementPart placementPart(Block const& block) {
