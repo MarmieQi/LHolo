@@ -244,6 +244,9 @@ struct ProjectionState {
     std::shared_ptr<ExpectedBlockActorMap>   expectedWorldBlockActors{
         std::make_shared<ExpectedBlockActorMap>()
     };
+    std::shared_ptr<std::unordered_map<SubChunkKey, SubChunkKey, SubChunkKeyHash>> pistonArmBasePositions{
+        std::make_shared<std::unordered_map<SubChunkKey, SubChunkKey, SubChunkKeyHash>>()
+    };
     std::vector<ProjectedBlockActor>         projectedBlockActors;
     // The structure owns the immutable NBT keys. Appearance does not depend
     // on placement or visible layers and is released with this state.

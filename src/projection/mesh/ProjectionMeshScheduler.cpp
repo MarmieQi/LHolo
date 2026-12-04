@@ -246,6 +246,7 @@ void scheduleProjectionMeshBuild(ProjectionState& state, Tessellator& tessellato
         }
     }
     snapshot->expectedWorldBlockActors = state.expectedWorldBlockActors;
+    snapshot->pistonArmBasePositions = state.pistonArmBasePositions;
     snapshot->sections.resize(1);
     snapshot->sections[0].meshBounds = state.sections[section].meshBounds;
     snapshot->sections[0].biomeRefresh = state.sections[section].biomeRefresh;

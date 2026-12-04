@@ -88,6 +88,9 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockSource &region, Bl
                                  bool replaceAll) {
     auto actors = replaceAll ? std::make_shared<ExpectedBlockActorMap>()
                              : std::make_shared<ExpectedBlockActorMap>(*state.expectedWorldBlockActors);
+    auto armBases = replaceAll
+        ? std::make_shared<std::unordered_map<SubChunkKey, SubChunkKey, SubChunkKeyHash>>()
+        : std::make_shared<std::unordered_map<SubChunkKey, SubChunkKey, SubChunkKeyHash>>(*state.pistonArmBasePositions);
     auto available = replaceAll ? std::make_shared<std::unordered_set<std::size_t>>()
                                 : std::make_shared<std::unordered_set<std::size_t>>(*state.blockActorRendererAvailable);
     if (replaceAll) {
@@ -121,6 +124,7 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockSource &region, Bl
         };
         auto const worldKey = std::tuple{worldPosition.x, worldPosition.y, worldPosition.z};
         actors->erase(worldKey);
+        if (!replaceAll) std::erase_if(*armBases, [&](auto const &kv) { return kv.second == worldKey; });
         available->erase(index);
         auto blockActor = VanillaBlockActorFactory::createBlockActor(worldPosition, transformedBlock->getBlockType());
         if (blockActor) {
@@ -149,6 +153,7 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockSource &region, Bl
                     if (armBlock->getTypeName() == expectedArm) {
                         piston->mState = piston->mOldState = piston->mNewState = PistonState::Expanded;
                         piston->mProgress = piston->mLastProgress = 1.0f;
+                        (*armBases)[armKey] = worldKey;
                     }
                 }
             }
@@ -162,6 +167,7 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockSource &region, Bl
     }
 
     state.expectedWorldBlockActors = std::move(actors);
+    state.pistonArmBasePositions = std::move(armBases);
     state.blockActorRendererAvailable = std::move(available);
 }
 

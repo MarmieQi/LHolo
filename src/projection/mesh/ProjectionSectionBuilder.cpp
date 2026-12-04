@@ -955,17 +955,27 @@ void buildCorrectionSectionMeshes(
         std::uint32_t color;
         unsigned char faces;
     };
+    auto const hiddenPistonArmMissing = [&](SubChunkKey const& worldKey, CorrectionState correction) {
+        if (correction != CorrectionState::Missing || !state.pistonArmBasePositions
+            || state.pistonArmBasePositions->empty()) return false;
+        auto const it = state.pistonArmBasePositions->find(worldKey);
+        return it != state.pistonArmBasePositions->end()
+            && state.correctionAtWorld(it->second) != CorrectionState::Missing;
+    };
     std::array<std::vector<ShellCell>, 2> shells; // missing, wrong/extra
-    auto const neighborPriority = [&](BlockPos const& p, int dx, int dy, int dz) {
-        BlockPos const world{
+    auto const worldKeyOf = [&](BlockPos const& p, int dx, int dy, int dz) {
+        return std::tuple{
             state.anchor.x + settings.offsetX + p.x + dx,
             state.anchor.y + settings.offsetY + p.y + dy,
             state.anchor.z + settings.offsetZ + p.z + dz
         };
-        return correctionPriority(state.correctionAtWorld(std::tuple{world.x, world.y, world.z}));
     };
-    auto appendShell = [&](BlockPos const& local, int priority, std::uint32_t color, std::size_t bucket) {
-        auto const p = transformStructurePosition(local, *state.structure, settings.mirrorMode, settings.rotationTurns);
+    auto const neighborPriority = [&](BlockPos const& p, int dx, int dy, int dz) {
+        auto const worldKey = worldKeyOf(p, dx, dy, dz);
+        auto const neighbor = state.correctionAtWorld(worldKey);
+        return hiddenPistonArmMissing(worldKey, neighbor) ? 0 : correctionPriority(neighbor);
+    };
+    auto appendShell = [&](BlockPos const& p, int priority, std::uint32_t color, std::size_t bucket) {
         auto const faces = projectionShellFaces(priority, [&](int dx, int dy, int dz) {
             return neighborPriority(p, dx, dy, dz);
         });
@@ -976,19 +986,19 @@ void buildCorrectionSectionMeshes(
         auto const priority = correctionPriority(correction);
         if (!priority) continue;
         auto const& entry = state.structure->renderBlocks[index];
+        auto const p = transformStructurePosition(
+            BlockPos{entry.x, entry.y, entry.z}, *state.structure, settings.mirrorMode, settings.rotationTurns);
+        if (hiddenPistonArmMissing(worldKeyOf(p, 0, 0, 0), correction)) continue;
         auto const color = correction == CorrectionState::Missing ? MissingColorAbgrRgb
             : correction == CorrectionState::WrongState ? WrongStateColorAbgrRgb : WrongBlockColorAbgrRgb;
-        appendShell(BlockPos{entry.x, entry.y, entry.z}, priority, color,
-            correction == CorrectionState::Missing ? 0 : 1);
+        appendShell(p, priority, color, correction == CorrectionState::Missing ? 0 : 1);
     }
     for (auto const& [x, y, z] : state.sectionExtraBlockPositions[section]) {
         auto p = transformStructurePosition(BlockPos{x, y, z}, *state.structure, settings.mirrorMode,
                                             settings.rotationTurns);
-        if (!state.worldLookup->ownsAir(std::tuple{state.anchor.x + settings.offsetX + p.x,
-                                                   state.anchor.y + settings.offsetY + p.y,
-                                                   state.anchor.z + settings.offsetZ + p.z}))
+        if (!state.worldLookup->ownsAir(worldKeyOf(p, 0, 0, 0)))
             continue;
-        appendShell(BlockPos{x, y, z}, 2, ExtraColorAbgrRgb, 1);
+        appendShell(p, 2, ExtraColorAbgrRgb, 1);
     }
     auto addVertex = [&](Vec3 const& v) {
         tessellator.tex2({0.5f, 0.5f});
