@@ -63,6 +63,8 @@ export function createPreviewSettings(emit: (name: string, value: unknown) => vo
           state.consent = true;
           if (i.value !== 0) state.values.activeMode = Number(i.value);
           state.accepted = true;
+        } else if (i.action === 'resetPauseMenuButtonPosition') {
+          state.accepted = true;
         } else if (i.hotkeysRevision === state.hotkeysRevision) {
           if (i.action === 'resetHotkeys') {
             cancel(); state.hotkeys = fixture.defaults.map((b, slot) => ({...b, slot, display:'', capturing:false})); state.values.altWheelOffsetEnabled = true;

@@ -24,6 +24,7 @@
 #include "oreui/MapArtBindings.h"
 #include "oreui/OreUiScreen.h"
 #include "oreui/OreUiActionHint.h"
+#include "oreui/PauseMenuLauncher.h"
 #include "input/WindowHotkeys.h"
 #include "place/PlaceHelper.h"
 #include "plugin/LHolo.h"
@@ -34,6 +35,7 @@
 #include "structure/capture/McstructureExporter.h"
 #include "structure/MaterialTracker.h"
 #include "structure/StructureLoader.h"
+#include "structure/StructureUiState.h"
 #include "structure/StructureFileLoader.h"
 #include "structure/formats/McstructureInput.h"
 #include "structure/write/command/CommandWorldWriter.h"
@@ -46,6 +48,11 @@
 namespace lholo::app {
 namespace {
 std::atomic_bool controlFramesEnabled{};
+
+bool applyPendingPauseMenuButtonPosition() {
+    auto position = oreui::takePauseMenuButtonPosition();
+    return position && structure::detail::StructureUiState::getInstance().setPauseMenuButtonPosition(position);
+}
 
 // World-facing actions belong to the client logic thread. Present may run
 // concurrently with this update and must never drain application queues.
@@ -69,12 +76,14 @@ void AppKernel::processControlFrame() {
     input::updateWindowHotkeys();
     if (input::consumeMenuOpenRequest()) oreui::requestMenuOpen();
     structure::processPendingActions();
+    if (applyPendingPauseMenuButtonPosition()) structure::saveSettings();
     if (processRenderSettingsEdits()) structure::saveSettings();
     if (processSettingsActions()) structure::saveSettings();
     auto client = ll::service::getClientInstance();
     if (client && i18n::followsGameLanguage())
         i18n::updateGameLanguage(client->getOptions().getLanguage());
     oreui::updateActionHintOverlay();
+    oreui::updatePauseMenuLauncher();
     processTaskActions();
     processStructureWriteActions();
     processStructurePreviewActions();
@@ -121,6 +130,7 @@ bool AppKernel::enable() {
 
     if (!ui::hud::installNativeHudRenderer()) logger.warn("Failed to install the native HUD renderer");
     if (!oreui::installActionHintOverlay()) logger.warn("Failed to install the Ore UI action hint overlay");
+    if (!oreui::installPauseMenuLauncher()) logger.warn("Failed to install the Ore UI pause menu launcher");
 
     if (!ui::hud::installHudEditorScene()) logger.error("Failed to install the native HUD editor scene");
     if (!ui::preview::installStructurePreviewScene()) logger.error("Failed to install the native structure preview scene");
@@ -150,6 +160,8 @@ bool AppKernel::disable() {
     ui::preview::uninstallStructurePreviewScene();
     ui::hud::uninstallHudEditorScene();
     ui::hud::uninstallNativeHudRenderer();
+    oreui::uninstallPauseMenuLauncher();
+    applyPendingPauseMenuButtonPosition();
     oreui::uninstallActionHintOverlay();
     oreui::uninstallMenuScreen();
     oreui::uninstallMenuBridge();

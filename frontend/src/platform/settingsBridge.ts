@@ -4,7 +4,7 @@ export interface SettingsValues {
   hudShowOverallProgress: boolean; hudShowProgress: boolean; hudShowProjectedBlockName: boolean;
   hudShowWrongState: boolean; hudShowWrongType: boolean; hudShowExtraBlocks: boolean;
   materialHudEnabled: boolean; materialHudStackConversion: boolean; materialHudMaxItems: number; materialHudPosition: number; altWheelOffsetEnabled: boolean;
-  placementRadius: number; localPlacementRadius: number; localPlacementLiquidsDisabled: boolean; localShulkerRestock: boolean; localCreativeRestock: boolean; localCreativeRestockOverwrite: boolean; autoPlacementCooldown: number; activeMode: number; language: string; uiScalePercent: number;
+  placementRadius: number; localPlacementRadius: number; localPlacementLiquidsDisabled: boolean; localShulkerRestock: boolean; localCreativeRestock: boolean; localCreativeRestockOverwrite: boolean; autoPlacementCooldown: number; activeMode: number; language: string; uiScalePercent: number; pauseMenuButtonLocked: boolean; pauseMenuButtonEnabled: boolean;
 }
 export type SettingsField = keyof SettingsValues;
 export interface SettingsHotkey {slot: number; labelKey: string; groupKey: string; key: number; modifiers: number; capturing: boolean; display: string}
@@ -12,7 +12,7 @@ export interface SettingsState {
   values: SettingsValues; hotkeys: SettingsHotkey[]; languages: {code: string; name: string}[];
   consent: boolean; localRangeAvailable: boolean; context: number; ack: number; accepted: boolean; hotkeysRevision: number;
 }
-export type SettingsCommand = 'capture' | 'clearHotkey' | 'resetHotkey' | 'resetHotkeys' | 'consent';
+export type SettingsCommand = 'capture' | 'clearHotkey' | 'resetHotkey' | 'resetHotkeys' | 'consent' | 'resetPauseMenuButtonPosition';
 export interface SettingsIntent {
   id: number; context: number; action: 'set' | SettingsCommand; field?: SettingsField;
   expected?: boolean | number | string; value?: boolean | number | string; slot?: number; hotkeysRevision?: number;
@@ -26,7 +26,7 @@ export function parseSettings(payload: string): SettingsState {
   const s = JSON.parse(payload), v = s?.values;
   const integer = (n: unknown, low: number, high: number) => typeof n === 'number' && Number.isInteger(n) && n >= low && n <= high;
   const id = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
-  const boolFields = ['writeHudEnabled', 'localPlacementLiquidsDisabled', 'localShulkerRestock', 'localCreativeRestock', 'localCreativeRestockOverwrite', 'hudEnabled', 'hudShowFileName', 'hudShowLayer', 'hudShowOverallProgress', 'hudShowProgress',
+  const boolFields = ['pauseMenuButtonEnabled', 'pauseMenuButtonLocked', 'writeHudEnabled', 'localPlacementLiquidsDisabled', 'localShulkerRestock', 'localCreativeRestock', 'localCreativeRestockOverwrite', 'hudEnabled', 'hudShowFileName', 'hudShowLayer', 'hudShowOverallProgress', 'hudShowProgress',
     'hudShowProjectedBlockName', 'hudShowWrongState', 'hudShowWrongType', 'hudShowExtraBlocks', 'materialHudEnabled', 'materialHudStackConversion', 'altWheelOffsetEnabled'];
   if (!v || !boolFields.every(k => typeof v[k] === 'boolean') || !integer(v.hudPosition, 0, 3)
     || !integer(v.materialHudMaxItems, 1, 50) || !integer(v.materialHudPosition, 0, 3) || !integer(v.placementRadius, 1, 4)

@@ -37,11 +37,13 @@ void setMode(int mode) {
 }
 SettingsSnapshot snapshot() {
     auto h = ui().hud();
+    auto const pauseMenuButton = ui().pauseMenuButtonSettings();
     SettingsSnapshot s{{h.enabled, h.position, h.showFileName, h.showLayer, h.showOverallProgress,
         h.showProgress, h.showProjectedBlockName, h.showWrongState, h.showWrongType, h.showExtraBlocks,
         ui().materialHudEnabled(), ui().materialHudStackConversion(), ui().materialHudMaxItems(), ui().materialHudPosition(), ui().altWheelOffsetEnabled(),
         place::getPlacementRadius(), place::getAutoPlacementBreakCooldownSeconds(), activeMode(),
-        std::string{i18n::languagePreferenceCode()}, ui().uiScalePercent(), ui().writeHudEnabled(), place::getLocalPlacementRadius(), place::getLocalPlacementLiquidsDisabled(), place::getLocalShulkerRestock(), place::getLocalCreativeRestock(), place::getLocalCreativeRestockOverwrite()}, {}, 0,
+        std::string{i18n::languagePreferenceCode()}, ui().uiScalePercent(), ui().writeHudEnabled(), place::getLocalPlacementRadius(), place::getLocalPlacementLiquidsDisabled(), place::getLocalShulkerRestock(), place::getLocalCreativeRestock(), place::getLocalCreativeRestockOverwrite(),
+        pauseMenuButton.locked, pauseMenuButton.enabled}, {}, 0,
         structure::detail::StructureSession::getInstance().transformEditorState().context, ack,
         ui().experimentalConsentGiven(), accepted, place::localRangeAvailable()};
     for (std::size_t n = 0; n < s.hotkeys.size(); ++n) {
@@ -82,6 +84,8 @@ bool applyField(SettingsField field, SettingsValue const& value) {
     case F::Mode: setMode(std::get<int>(value)); return false;
     case F::Language: return i18n::setLanguageByCode(std::get<std::string>(value));
     case F::UiScalePercent: return ui().setUiScalePercent(std::get<int>(value));
+    case F::PauseMenuButtonLocked: return ui().setPauseMenuButtonLocked(std::get<bool>(value));
+    case F::PauseMenuButtonEnabled: return ui().setPauseMenuButtonEnabled(std::get<bool>(value));
     default: return false;
     }
 }
@@ -91,7 +95,7 @@ bool validSettingsIntent(SettingsIntent const& i) {
     if (i.action == SettingsAction::Consent)
         return std::holds_alternative<int>(i.expected) && std::get<int>(i.expected) >= 0 && std::get<int>(i.expected) <= 6
             && std::holds_alternative<int>(i.value) && std::get<int>(i.value) >= 0 && std::get<int>(i.value) <= 3;
-    if (i.action == SettingsAction::ResetHotkeys) return true;
+    if (i.action == SettingsAction::ResetHotkeys || i.action == SettingsAction::ResetPauseMenuButtonPosition) return true;
     if (i.action == SettingsAction::BeginCapture || i.action == SettingsAction::ResetHotkey || i.action == SettingsAction::ClearHotkey)
         return i.slot < input::kHotkeyCount;
     if (i.action != SettingsAction::Set || i.field < SettingsField::HudEnabled || i.field >= SettingsField::Count) return false;
@@ -148,6 +152,10 @@ bool processSettingsActions() {
         if (int const mode = std::get<int>(i.value); mode != 0) setMode(mode);
         accepted = true;
         return false;
+    }
+    if (i.action == SettingsAction::ResetPauseMenuButtonPosition) {
+        accepted = true;
+        return ui().setPauseMenuButtonPosition(std::nullopt);
     }
     if (i.hotkeysRevision != s.hotkeysRevision || (cancelled && i.action == SettingsAction::BeginCapture)) return false;
     accepted = true;

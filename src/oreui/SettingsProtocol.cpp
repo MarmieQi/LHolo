@@ -27,6 +27,8 @@ std::optional<app::SettingsIntent> parseSettingsIntent(std::string_view payload)
             if (found == kSettingsNames.end()) return std::nullopt;
             i.field = static_cast<app::SettingsField>(found - kSettingsNames.begin());
             i.expected = scalar(j.at("expected")); i.value = scalar(j.at("value"));
+        } else if (action == "resetPauseMenuButtonPosition") {
+            i.action = app::SettingsAction::ResetPauseMenuButtonPosition;
         } else if (action == "consent") {
             i.action = app::SettingsAction::Consent; i.expected = scalar(j.at("expected")); i.value = scalar(j.at("value"));
         } else {

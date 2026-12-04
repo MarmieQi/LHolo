@@ -11,6 +11,7 @@
 #include "i18n/Message.h"
 #include "input/HotkeyTypes.h"
 #include "settings/HudPlacement.h"
+#include "settings/PauseMenuButtonSettings.h"
 
 #include <array>
 #include <atomic>
@@ -165,6 +166,11 @@ public:
 
     [[nodiscard]] int uiScalePercent() const;
     bool setUiScalePercent(int percent);
+    [[nodiscard]] settings::PauseMenuButtonSettings pauseMenuButtonSettings() const;
+    void setPauseMenuButtonSettings(settings::PauseMenuButtonSettings const& settings);
+    bool setPauseMenuButtonLocked(bool locked);
+    bool setPauseMenuButtonEnabled(bool enabled);
+    bool setPauseMenuButtonPosition(std::optional<settings::PauseMenuButtonPosition> position);
     [[nodiscard]] bool experimentalConsentGiven() const;
     void setExperimentalConsentGiven(bool given);
     [[nodiscard]] bool writeHudEnabled() const;
@@ -226,6 +232,8 @@ public:
     void resetWorldSession();
 
 private:
+    mutable std::mutex mPauseMenuButtonMutex;
+    settings::PauseMenuButtonSettings mPauseMenuButton;
     mutable std::mutex mHudLayoutMutex;
     settings::HudPlacements mHudPlacements{};
     settings::HudPercentages mHudBackgroundOpacities{settings::kDefaultHudOpacities};

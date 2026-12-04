@@ -322,6 +322,7 @@ void loadSettings() {
             );
         }
         uiState().setUiScalePercent(settings.uiScalePercent);
+        uiState().setPauseMenuButtonSettings(settings.pauseMenuButton);
         projection::setCorrectionFillOpacity(settings.correctionFillOpacity);
         projection::setCorrectionOutlineOpacity(settings.correctionOutlineOpacity);
         projection::setStructureBoundsEnabled(settings.structureBoundsEnabled);
@@ -396,6 +397,7 @@ void saveSettings() {
         lholo::settings::Settings settings;
         settings.language = i18n::languagePreferenceCode();
         settings.uiScalePercent = uiState().uiScalePercent();
+        settings.pauseMenuButton = uiState().pauseMenuButtonSettings();
         settings.correctionFillOpacity = projection::getCorrectionFillOpacity();
         settings.correctionOutlineOpacity = projection::getCorrectionOutlineOpacity();
         settings.structureBoundsEnabled = projection::getStructureBoundsEnabled();

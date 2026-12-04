@@ -5,7 +5,7 @@ import type {SettingsBridge, SettingsCommand, SettingsField, SettingsIntent, Set
 const initial: SettingsValues = {writeHudEnabled: true, hudEnabled: true, hudPosition: 1, hudShowFileName: true, hudShowLayer: true,
   hudShowOverallProgress: false, hudShowProgress: true, hudShowProjectedBlockName: true, hudShowWrongState: true,
   hudShowWrongType: true, hudShowExtraBlocks: true, materialHudEnabled: false, materialHudStackConversion: false, materialHudMaxItems: 5, materialHudPosition: 3,
-  altWheelOffsetEnabled: true, placementRadius: 4, localPlacementRadius: 4, localPlacementLiquidsDisabled: true, localShulkerRestock: false, localCreativeRestock: false, localCreativeRestockOverwrite: false, autoPlacementCooldown: 10, activeMode: 0, language: '', uiScalePercent: 100};
+  altWheelOffsetEnabled: true, placementRadius: 4, localPlacementRadius: 4, localPlacementLiquidsDisabled: true, localShulkerRestock: false, localCreativeRestock: false, localCreativeRestockOverwrite: false, autoPlacementCooldown: 10, activeMode: 0, language: '', uiScalePercent: 100, pauseMenuButtonLocked: false, pauseMenuButtonEnabled: true};
 interface Editor {native: SettingsState | null; dirty: Partial<SettingsValues>; pending: SettingsIntent | null; failed: boolean}
 let nextId = 0;
 // Shared acknowledgement scheduling for these settings pages; page hooks own
@@ -50,8 +50,10 @@ export function useSettings(bridge: SettingsBridge) {
   const canCommand = !!editor.native && !editor.pending && !Object.keys(editor.dirty).length;
   const command = (action: SettingsCommand, slot?: number, mode?: number) => {
     if (!canCommand || !editor.native) return;
-    send({id: ++nextId, context: editor.native.context, action, slot, hotkeysRevision: editor.native.hotkeysRevision,
-      ...(action === 'consent' ? {expected: editor.native.values.activeMode, value: mode ?? 0} : {})});
+    send({id: ++nextId, context: editor.native.context, action,
+      ...(action === 'consent'
+        ? {expected: editor.native.values.activeMode, value: mode ?? 0}
+        : action === 'resetPauseMenuButtonPosition' ? {} : {slot, hotkeysRevision: editor.native.hotkeysRevision})});
   };
   return {state: editor.native, values: {...(editor.native?.values || initial), ...editor.dirty},
     ready: !!editor.native, canCommand, pending: editor.pending, change, command, cancelCapture: bridge.cancelHotkeyCapture};

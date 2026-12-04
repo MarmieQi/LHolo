@@ -50,6 +50,12 @@ export function useInterfaceSettings(settings: SettingsControls) {
     stepUiScale,
     editUiScale,
     commitUiScale,
+    pauseMenuButtonEnabled: settings.values.pauseMenuButtonEnabled,
+    setPauseMenuButtonEnabled: (value: boolean) => settings.change('pauseMenuButtonEnabled', value),
+    pauseMenuButtonLocked: settings.values.pauseMenuButtonLocked,
+    setPauseMenuButtonLocked: (value: boolean) => settings.change('pauseMenuButtonLocked', value),
+    canResetPauseMenuButtonPosition: settings.canCommand,
+    resetPauseMenuButtonPosition: () => settings.command('resetPauseMenuButtonPosition'),
   };
 }
 

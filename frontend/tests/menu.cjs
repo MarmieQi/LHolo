@@ -1211,7 +1211,7 @@ const ackSettings = () => {
   } else if (i.action === 'consent') {
     settingsState.consent=true;
     if (i.value !== 0) settingsState.values.activeMode=i.value;
-  } else {
+  } else if (i.action !== 'resetPauseMenuButtonPosition') {
     assert.equal(i.hotkeysRevision,settingsState.hotkeysRevision);
     ++settingsState.hotkeysRevision;
     if (i.action==='capture') settingsState.hotkeys=settingsState.hotkeys.map(b=>({...b,capturing:b.slot===i.slot}));
@@ -1357,6 +1357,26 @@ editUiScale('3.0');
 assert.equal(settingsState.values.uiScalePercent,200,'UI scale clamps to 2.0 maximum');
 editUiScale('1.0');
 assert.equal(settingsState.values.uiScalePercent,100);
+assert.equal(settingsState.values.pauseMenuButtonEnabled, true);
+click(labels['label.pauseMenuButtonEnabled']); settleSettings();
+assert.equal(settingsState.values.pauseMenuButtonEnabled, false);
+assert.equal(settingsState.values.pauseMenuButtonLocked, false);
+const lockPosition = pageChecks().find(button => nodeText(button) === labels['label.pauseMenuButtonLocked']);
+assert(lockPosition.props.className.includes('lholo-checkbox-row'));
+const positionRow = tree.root.findAllByProps({className:'lholo-group-row'})
+  .find(row => nodeText(row).includes(labels['label.pauseMenuButtonPosition']));
+const resetPosition = positionRow.findByProps({className:'lholo-group-row-control'}).findByType('button');
+assert.equal(nodeText(resetPosition), labels['button.resetPauseMenuButtonPosition']);
+renderer.act(() => lockPosition.props.onClick()); settleSettings();
+assert.equal(settingsState.values.pauseMenuButtonLocked, true);
+const revisionBeforePositionReset = settingsState.hotkeysRevision;
+click(labels['button.resetPauseMenuButtonPosition']); settleSettings();
+assert.equal(JSON.parse(settingsRequests().at(-1)[3].request).action, 'resetPauseMenuButtonPosition');
+assert.equal(settingsState.values.pauseMenuButtonLocked, true);
+assert.equal(settingsState.hotkeysRevision, revisionBeforePositionReset);
+assert.equal(settingsState.values.pauseMenuButtonEnabled, false);
+click(labels['label.pauseMenuButtonEnabled']); settleSettings();
+assert.equal(settingsState.values.pauseMenuButtonEnabled, true);
 // Choices come from the native registry, including future locales.
 settingsState.languages.push({code:'test_NEW',name:'Native extra language'});emitSettings();
 renderer.act(()=>selectTrigger(0).props.onClick());click('Native extra language');settleSettings();

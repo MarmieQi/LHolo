@@ -117,6 +117,10 @@ void normalize(Settings& s) {
         return std::clamp(value, lo, hi);
     };
     s.uiScalePercent = std::clamp(s.uiScalePercent, 50, 200);
+    if (auto& position = s.pauseMenuButton.position) {
+        position->x = finite(position->x, 0, 1);
+        position->y = finite(position->y, 0, 1);
+    }
     s.correctionFillOpacity = finite(s.correctionFillOpacity, 0, 1);
     s.correctionOutlineOpacity = finite(s.correctionOutlineOpacity, 0, 1);
     s.materialHudMaxItems = std::clamp(s.materialHudMaxItems, kMinMaterialHudItems, kMaxMaterialHudItems);
@@ -246,6 +250,13 @@ void readCurrent(Json const& data, Settings& out) {
     auto const interfaceSettings = section(data, "interface");
     out.language = interfaceSettings.value("language", out.language);
     out.uiScalePercent = integer(interfaceSettings, "uiScalePercent", out.uiScalePercent, 50, 200);
+    auto const pauseMenuButton = section(interfaceSettings, "pauseMenuButton");
+    out.pauseMenuButton.enabled = pauseMenuButton.value("enabled", out.pauseMenuButton.enabled);
+    out.pauseMenuButton.locked = pauseMenuButton.value("locked", false);
+    if (pauseMenuButton.contains("position")) {
+        auto const position = section(pauseMenuButton, "position");
+        out.pauseMenuButton.position = PauseMenuButtonPosition{position.at("x").get<float>(), position.at("y").get<float>()};
+    }
     auto const rendering = section(data, "rendering");
     out.structureBoundsEnabled = rendering.value("structureBounds", out.structureBoundsEnabled);
     auto const chunkGrid = section(rendering, "chunkGrid");
@@ -302,9 +313,12 @@ Json encode(Settings s) {
     normalize(s);
     Json hotkeys = Json::object();
     for (auto binding : bindings(s)) hotkeys[binding.name] = encodeBinding(binding);
+    Json pauseMenuButton{{"enabled", s.pauseMenuButton.enabled}, {"locked", s.pauseMenuButton.locked}};
+    if (auto const& position = s.pauseMenuButton.position)
+        pauseMenuButton["position"] = {{"x", position->x}, {"y", position->y}};
     return {
         {"version", kSettingsVersion},
-        {"interface", {{"language", s.language}, {"uiScalePercent", s.uiScalePercent}}},
+        {"interface", {{"language", s.language}, {"uiScalePercent", s.uiScalePercent}, {"pauseMenuButton", std::move(pauseMenuButton)}}},
         {"rendering", {{"structureBounds", s.structureBoundsEnabled},
             {"chunkGrid", {{"enabled", s.chunkBoundsEnabled}, {"widthInChunks", s.chunkBoundsWidth}}},
             {"correction", {{"fillOpacityPercent", percent(s.correctionFillOpacity)},

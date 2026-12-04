@@ -378,6 +378,11 @@
     LHOLO_TEXT_KEY("label.autoPlacementCooldown", LabelAutoPlacementCooldown, "")                        \
                                                                                                          \
     /* Interface settings page */                                                                        \
+    LHOLO_TEXT_KEY("section.pauseMenuButton", SectionPauseMenuButton, "")                               \
+    LHOLO_TEXT_KEY("label.pauseMenuButtonEnabled", LabelPauseMenuButtonEnabled, "")                      \
+    LHOLO_TEXT_KEY("label.pauseMenuButtonLocked", LabelPauseMenuButtonLocked, "")                        \
+    LHOLO_TEXT_KEY("label.pauseMenuButtonPosition", LabelPauseMenuButtonPosition, "")                       \
+    LHOLO_TEXT_KEY("button.resetPauseMenuButtonPosition", ButtonResetPauseMenuButtonPosition, "")        \
     LHOLO_TEXT_KEY("section.interfaceSettings", SectionInterfaceSettings, "")                            \
     LHOLO_TEXT_KEY("label.uiScale", LabelUiScale, "")                                                    \
     LHOLO_TEXT_KEY("label.language", LabelLanguage, "")                                                  \

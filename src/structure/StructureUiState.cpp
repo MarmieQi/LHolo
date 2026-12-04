@@ -343,6 +343,31 @@ bool StructureUiState::setUiScalePercent(int percent) {
     return mUiScalePercent.exchange(percent, std::memory_order_acq_rel) != percent;
 }
 
+settings::PauseMenuButtonSettings StructureUiState::pauseMenuButtonSettings() const {
+    std::lock_guard lock(mPauseMenuButtonMutex);
+    return mPauseMenuButton;
+}
+
+void StructureUiState::setPauseMenuButtonSettings(settings::PauseMenuButtonSettings const& settings) {
+    std::lock_guard lock(mPauseMenuButtonMutex);
+    mPauseMenuButton = settings;
+}
+
+bool StructureUiState::setPauseMenuButtonLocked(bool locked) {
+    std::lock_guard lock(mPauseMenuButtonMutex);
+    return std::exchange(mPauseMenuButton.locked, locked) != locked;
+}
+
+bool StructureUiState::setPauseMenuButtonEnabled(bool enabled) {
+    std::lock_guard lock(mPauseMenuButtonMutex);
+    return std::exchange(mPauseMenuButton.enabled, enabled) != enabled;
+}
+
+bool StructureUiState::setPauseMenuButtonPosition(std::optional<settings::PauseMenuButtonPosition> position) {
+    std::lock_guard lock(mPauseMenuButtonMutex);
+    return std::exchange(mPauseMenuButton.position, position) != position;
+}
+
 bool StructureUiState::experimentalConsentGiven() const {
     return mExperimentalConsent.load(std::memory_order_acquire);
 }

@@ -1,5 +1,7 @@
 #include "oreui/OreUiMenuResources.h"
 #include "oreui/OreUiActionHint.h"
+#include "oreui/PauseMenuLauncher.h"
+#include "oreui/PauseMenuLauncherPage.h"
 #include "oreui/MapArtBindings.h"
 #include "plugin/LHolo.h"
 #include "ll/api/memory/Hook.h"
@@ -35,8 +37,13 @@ LL_TYPE_INSTANCE_HOOK(MenuResourceRequest, ll::memory::HookPriority::Normal,
     Gameface::ResourceHandlerStatus, Gameface::ResourceRequest const& request,
     Gameface::ResourceResponse& response) {
     auto const& url = request.mAbsoluteUrl.get();
-    auto const overlayPage = url == "ui://./hbui/lholo-action-hint.html" ? actionHintOverlayPage() : std::string_view{};
-    auto const path = overlayPage.empty() ? menuResourcePath(url) : kActionHintOverlayPath;
+    auto const path = menuResourcePath(url);
+    std::string_view overlayPage;
+    if (url == "ui://./hbui/lholo-action-hint.html") {
+        overlayPage = actionHintOverlayPage();
+    } else if (url == kPauseMenuLauncherUrl) {
+        overlayPage = kPauseMenuLauncherPage;
+    }
     auto const mapArt = url.starts_with("ui://./hbui/lholo-map-art-") ? mapArtResource(url) : nullptr;
     std::string menuContents;
     if (!mapArt && overlayPage.empty()) {
@@ -57,8 +64,9 @@ LL_TYPE_INSTANCE_HOOK(MenuResourceRequest, ll::memory::HookPriority::Normal,
     if (!destination) return Gameface::ResourceHandlerStatus::Failure;
     std::memcpy(destination, contents.data(), contents.size());
     target->SetStatus(200);
-    target->SetHeader("Content-Type", mapArt ? "image/png" : path.ends_with(".html") ? "text/html; charset=utf-8"
-                                                           : "application/javascript; charset=utf-8");
+    auto const isHtml = !overlayPage.empty() || path.ends_with(".html");
+    auto const* contentType = mapArt ? "image/png" : isHtml ? "text/html; charset=utf-8" : "application/javascript; charset=utf-8";
+    target->SetHeader("Content-Type", contentType);
     target->SetHeader("Cache-Control", "no-store");
     return Gameface::ResourceHandlerStatus::Success;
 }

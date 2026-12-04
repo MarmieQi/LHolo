@@ -143,6 +143,19 @@ int runSettingsActionsTests() {
         auto s = getSettingsSnapshot(); i = {}; i.id = s.ack + 1; i.context = s.context; i.action = action;
         i.slot = slot; i.hotkeysRevision = s.hotkeysRevision; check(submitSettingsIntent(i), "queue hotkey action"); return processSettingsActions();
     };
+    auto const resetPosition = lholo::oreui::parseSettingsIntent(R"({"id":1,"context":0,"action":"resetPauseMenuButtonPosition"})");
+    check(resetPosition && resetPosition->action == SettingsAction::ResetPauseMenuButtonPosition, "position reset does not require a hotkey revision");
+    auto const previousButtonSettings = ui.pauseMenuButtonSettings();
+    ui.setPauseMenuButtonSettings({false, settings::PauseMenuButtonPosition{0.18f, 0.82f}});
+    check(apply(F::PauseMenuButtonLocked, true) && ui.pauseMenuButtonSettings().locked
+        && ui.pauseMenuButtonSettings().position.has_value(), "locking keeps the custom pause button position");
+    check(apply(F::PauseMenuButtonEnabled, false) && !ui.pauseMenuButtonSettings().enabled
+        && ui.pauseMenuButtonSettings().locked && ui.pauseMenuButtonSettings().position.has_value(), "disabling keeps the lock and custom position");
+    check(command(SettingsAction::ResetPauseMenuButtonPosition) && getSettingsSnapshot().accepted
+        && !ui.pauseMenuButtonSettings().enabled && ui.pauseMenuButtonSettings().locked
+        && !ui.pauseMenuButtonSettings().position, "reset keeps enabled and locked preferences and clears the position");
+    check(!command(SettingsAction::ResetPauseMenuButtonPosition) && getSettingsSnapshot().accepted, "repeated reset is an accepted no-op");
+    ui.setPauseMenuButtonSettings(previousButtonSettings);
     auto const previousPageSlot = input::hotkeyIndex(input::HotkeyId::MaterialHudPreviousPage);
     auto const nextPageSlot = input::hotkeyIndex(input::HotkeyId::MaterialHudNextPage);
     check(ui.hotkey(previousPageSlot).key == 0 && ui.hotkey(nextPageSlot).key == 0, "paging defaults are unbound");

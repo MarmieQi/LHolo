@@ -9,6 +9,7 @@
 #include "settings/ChunkBoundsWidth.h"
 
 #include "settings/MaterialHudSettings.h"
+#include "settings/PauseMenuButtonSettings.h"
 
 #include "input/HotkeyTypes.h"
 #include "settings/HudPlacement.h"
@@ -26,6 +27,7 @@ struct Settings {
     std::string language{"auto"};
     // OreUI menu scale as an integer percentage (50..200, default 100 = 1.0x).
     int uiScalePercent{100};
+    PauseMenuButtonSettings pauseMenuButton;
     // Rendering preferences.
     float correctionFillOpacity{0.15f};
     float correctionOutlineOpacity{1.0f};
