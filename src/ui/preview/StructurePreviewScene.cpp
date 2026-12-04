@@ -111,7 +111,7 @@ void processScene(ClientInstance& client) {
     }
     if (opened || !stack || scheduled) return;
     auto* top = stack->getTopScene();
-    if (top && top->isShowingMenu()) return; // OreUI must have actually left.
+    if (top && top->isShowingMenu() && top->getScreenName() != "pause_screen") return; // OreUI must have actually left.
     auto controller = std::make_shared<ScreenController>(false);
     controller->registerButtonPressedHandler(controller->_getNameId("button.lholo_preview_close"),
         [](UIPropertyBag*) { std::lock_guard lock(mutex); closing = true; return ::ui::ViewRequest::ConsumeEvent; });

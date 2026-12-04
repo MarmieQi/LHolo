@@ -105,7 +105,7 @@ void processScene(ClientInstance& client) {
     if (!world || opened || !requested.load() || !stack || stack->hasScheduledScreens()) return;
     auto* top = stack->getTopScene();
     // Open the editor only after the OreUI menu has actually left.
-    if (top && top->isShowingMenu()) return;
+    if (top && top->isShowingMenu() && top->getScreenName() != "pause_screen") return;
     requested = false;
     auto controller = std::make_shared<ScreenController>(false);
     controller->registerButtonPressedHandler(controller->_getNameId("button.lholo_hud_cancel"),
