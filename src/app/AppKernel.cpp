@@ -35,6 +35,7 @@
 #include "structure/MaterialTracker.h"
 #include "structure/StructureLoader.h"
 #include "structure/StructureFileLoader.h"
+#include "structure/formats/McstructureInput.h"
 #include "structure/write/command/CommandWorldWriter.h"
 
 #include "ll/api/mod/NativeMod.h"
@@ -91,6 +92,7 @@ void AppKernel::processControlFrame() {
 
 bool AppKernel::load() {
     i18n::initLanguageStore();
+    structure::setMcstructureCacheDir(LHolo::getInstance().getSelf().getDataDir() / "cache");
     structure::loadSettings();
     loadTasks();
     return true;

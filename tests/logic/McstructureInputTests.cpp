@@ -77,6 +77,37 @@ int runMcstructureInputTests() try {
         if (!compressed) reference = cells;
         check(cells == reference && std::count(cells.begin(), cells.end(), 1) == 5, "native index layer");
     }
+    // Compressed spool uses `<cacheDir>/mcstructure/` and auto-deletes on close.
+    {
+        auto const cacheRoot = std::filesystem::path{file.path}.parent_path() / "lholo_test_cache";
+        std::error_code ec;
+        std::filesystem::remove_all(cacheRoot, ec);
+        struct ResetCacheDir {
+            std::filesystem::path const& root;
+            ~ResetCacheDir() {
+                setMcstructureCacheDir({});
+                std::error_code removeEc;
+                std::filesystem::remove_all(root, removeEc);
+            }
+        } guard{cacheRoot};
+        setMcstructureCacheDir(cacheRoot);
+        file.write(envelope(zipped, true));
+        {
+            McstructureInput input(file.path);
+            auto const spoolDir = cacheRoot / "mcstructure";
+            check(std::filesystem::is_directory(spoolDir), "compressed inflate creates cache/mcstructure");
+            auto it = std::filesystem::directory_iterator(spoolDir);
+            check(it != std::filesystem::directory_iterator{}, "compressed spool exists while input is open");
+            auto const spoolName = it->path().filename().string();
+            check(spoolName.starts_with(".lholo_tmp_") && spoolName.size() == 17,
+                  "compressed spool filename matches .lholo_tmp_XXXXXX");
+            std::array<int, 27> cells{};
+            input.readLayer(0, 0, cells);
+            check(cells == reference, "compressed inflate reads from cache/mcstructure spool");
+        }
+        check(std::filesystem::directory_iterator(cacheRoot / "mcstructure") == std::filesystem::directory_iterator{},
+              "delete-on-close removes spool when input closes");
+    }
     // The production writer supplies the index layer between two small native metadata compounds.
     auto prefix = envelope(plain, false);
     prefix.erase(3, 12 + plain.size() - 3);

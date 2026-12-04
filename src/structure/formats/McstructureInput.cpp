@@ -1,14 +1,53 @@
 #include "structure/formats/McstructureInput.h"
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
+#include <fcntl.h>
+#include <io.h>
+#include <mutex>
 #include "structure/formats/StructureFileLimits.h"
 #include <share.h>
 #include <stdexcept>
+#include <system_error>
 #include <windows.h>
 #include <zlib.h>
 
-namespace lholo::structure::detail {
+namespace lholo::structure {
+namespace {
+std::mutex gCacheDirMutex;
+std::filesystem::path gCacheDir;
+std::atomic<std::uint64_t> gSpoolSequence{0};
+
+std::wstring nextTempFilename() {
+    static constexpr wchar_t kAlphabet[] =
+        L"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-";
+    std::uint64_t x = (static_cast<std::uint64_t>(GetCurrentProcessId()) << 32)
+        ^ GetTickCount64()
+        ^ (gSpoolSequence.fetch_add(1, std::memory_order_relaxed) + 1) * 0x9e3779b97f4a7c15ULL;
+    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+    x ^= (x >> 31);
+    std::wstring name = L".lholo_tmp_";
+    name.reserve(17);
+    for (int i = 0; i < 6; ++i) {
+        name.push_back(kAlphabet[(x >> (i * 6)) & 63]);
+    }
+    return name;
+}
+} // namespace
+
+void setMcstructureCacheDir(std::filesystem::path directory) {
+    std::lock_guard lock(gCacheDirMutex);
+    gCacheDir = std::move(directory);
+}
+
+std::filesystem::path mcstructureCacheDir() {
+    std::lock_guard lock(gCacheDirMutex);
+    return gCacheDir;
+}
+
+namespace detail {
 namespace {
 void require(bool ok, char const* message) {
     if (!ok) throw std::runtime_error(message);
@@ -127,12 +166,35 @@ void McstructureInput::readStructure() {
 }
 
 void McstructureInput::inflateStructure() {
-    wchar_t directory[MAX_PATH + 1]{}, path[MAX_PATH + 1]{};
-    auto length = GetTempPathW(MAX_PATH + 1, directory);
-    require(length && length <= MAX_PATH && GetTempFileNameW(directory, L"lho", 0, path),
-            "无法创建 mcstructure 解压临时文件");
-    File decoded{_wfsopen(path, L"w+bD", _SH_DENYRW), &std::fclose};
-    if (!decoded) { DeleteFileW(path); throw std::runtime_error("无法打开 mcstructure 解压临时文件"); }
+    auto spoolDir = mcstructureCacheDir();
+    std::error_code ec;
+    if (spoolDir.empty()) {
+        spoolDir = std::filesystem::temp_directory_path(ec);
+    } else {
+        spoolDir /= "mcstructure";
+        std::filesystem::create_directories(spoolDir, ec);
+    }
+    require(!ec && !spoolDir.empty(), "无法创建 mcstructure 解压临时文件");
+
+    HANDLE handle = INVALID_HANDLE_VALUE;
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        auto const path = spoolDir / nextTempFilename();
+        handle = CreateFileW(
+            path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+            FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        if (handle != INVALID_HANDLE_VALUE || GetLastError() != ERROR_FILE_EXISTS) break;
+    }
+    require(handle != INVALID_HANDLE_VALUE, "无法创建 mcstructure 解压临时文件");
+    int const fd = _open_osfhandle(reinterpret_cast<intptr_t>(handle), _O_RDWR | _O_BINARY);
+    if (fd == -1) {
+        CloseHandle(handle);
+        throw std::runtime_error("无法打开 mcstructure 解压临时文件");
+    }
+    File decoded{_fdopen(fd, "w+b"), &std::fclose};
+    if (!decoded) {
+        _close(fd);
+        throw std::runtime_error("无法打开 mcstructure 解压临时文件");
+    }
     seek(mCompressed.offset);
     std::int64_t remaining = mCompressed.length;
     std::array<Bytef, 65536> in, out;
@@ -222,4 +284,5 @@ std::string McstructureInput::entityNbt(std::uint32_t index) const {
     if (found == mEntities.end()) return {};
     return std::string("\x0a\0\0", 3) + bytes(found->second);
 }
-} // namespace lholo::structure::detail
+} // namespace detail
+} // namespace lholo::structure

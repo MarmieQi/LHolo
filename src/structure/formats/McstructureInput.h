@@ -9,7 +9,14 @@
 #include <string>
 #include <unordered_map>
 
-namespace lholo::structure::detail {
+namespace lholo::structure {
+
+// Sets the mod cache root (e.g. `<dataDir>/cache`) used for compressed
+// `.mcstructure` inflate spools under `<cache>/mcstructure/`.
+void setMcstructureCacheDir(std::filesystem::path directory);
+std::filesystem::path mcstructureCacheDir();
+
+namespace detail {
 
 // Index layers remain in the file. A compressed structure uses a seekable,
 // delete-on-close spool because the palette and second layer may follow the first.
@@ -50,4 +57,5 @@ private:
     std::string bytes(Range range) const;
 };
 
-} // namespace lholo::structure::detail
+} // namespace detail
+} // namespace lholo::structure
