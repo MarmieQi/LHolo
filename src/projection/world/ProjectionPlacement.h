@@ -35,8 +35,9 @@ struct ProjectionPlacementSettings {
 
 void pairProjectedChests(BlockSource &, ProjectionState &,
                          std::unordered_set<BlockActor const *> const *created = nullptr);
-void rebuildProjectedBlockActors(ProjectionState &, BlockActorRenderDispatcher &, LegacyStructureSettings const &,
-                                 ProjectionPlacementSettings const &, std::span<std::size_t const>, bool replaceAll);
+void rebuildProjectedBlockActors(ProjectionState &, BlockSource &, BlockActorRenderDispatcher &,
+                                 LegacyStructureSettings const &, ProjectionPlacementSettings const &,
+                                 std::span<std::size_t const>, bool replaceAll);
 
 void rebuildProjectionPlacement(
     ProjectionState&                   state,

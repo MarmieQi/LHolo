@@ -1,4 +1,6 @@
 #include "projection/world/ProjectionTaskBlockActors.h"
+#include "mc/client/game/IClientInstance.h"
+#include "mc/client/player/LocalPlayer.h"
 #include "mc/client/renderer/BaseActorRenderContext.h"
 #include "mc/world/level/block/actor/BlockActor.h"
 #include "mc/world/level/block/actor/ChestBlockActor.h"
@@ -48,7 +50,8 @@ std::unordered_set<BlockActor const *> refreshTaskBlockActors(ProjectionState &r
             auto const &t = *file->fileTransform;
             LegacyStructureSettings transform{getProjectionMirror(t.mirror), getProjectionRotation(t.rotation), nullptr,
                                               BoundingBox{}};
-            rebuildProjectedBlockActors(*file, context.mBlockEntityRenderDispatcher, transform,
+            auto &region = context.mClientInstance.getLocalPlayer()->getDimensionBlockSource();
+            rebuildProjectedBlockActors(*file, region, context.mBlockEntityRenderDispatcher, transform,
                                         {.mirrorMode = t.mirror,
                                          .rotationTurns = t.rotation,
                                          .offsetX = t.offsetX,

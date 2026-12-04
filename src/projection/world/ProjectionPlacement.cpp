@@ -30,9 +30,12 @@
 #include "mc/world/level/Level.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/BlockType.h"
+#include "mc/world/level/block/VanillaBlockTypeIds.h"
 #include "mc/world/level/block/actor/BlockActor.h"
 #include "mc/world/level/block/actor/BlockActorType.h"
 #include "mc/world/level/block/actor/ChestBlockActor.h"
+#include "mc/world/level/block/actor/PistonBlockActor.h"
+#include "mc/world/level/block/actor/PistonState.h"
 #include "mc/world/level/block/actor/VanillaBlockActorFactory.h"
 #include "mc/world/level/block/actor/component/IVanillaRenderBlockActorComponent.h"
 #include "mc/world/level/levelgen/structure/LegacyStructureSettings.h"
@@ -79,7 +82,7 @@ void pairProjectedChests(BlockSource &region, ProjectionState &state,
     }
 }
 
-void rebuildProjectedBlockActors(ProjectionState &state, BlockActorRenderDispatcher &dispatcher,
+void rebuildProjectedBlockActors(ProjectionState &state, BlockSource &region, BlockActorRenderDispatcher &dispatcher,
                                  LegacyStructureSettings const &transformSettings,
                                  ProjectionPlacementSettings const &settings, std::span<std::size_t const> indices,
                                  bool replaceAll) {
@@ -93,6 +96,7 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockActorRenderDispatc
         std::unordered_set<std::size_t> replacing(indices.begin(), indices.end());
         std::erase_if(state.projectedBlockActors, [&](auto const &p) { return replacing.contains(p.structureIndex); });
     }
+    ScopedTessellationBlocks projectedWorld{*state.worldLookup, *actors};
     for (auto index : indices) {
         auto const& entry = state.structure->renderBlocks[index];
         auto const visible = isLayerVisible(
@@ -120,15 +124,36 @@ void rebuildProjectedBlockActors(ProjectionState &state, BlockActorRenderDispatc
         available->erase(index);
         auto blockActor = VanillaBlockActorFactory::createBlockActor(worldPosition, transformedBlock->getBlockType());
         if (blockActor) {
+            auto *renderComponent = blockActor->_getRenderComponent();
             if (entry.blockEntityNbt) {
                 NewUniqueIdsDataLoadHelper dataLoadHelper;
                 dataLoadHelper.mLevel = state.level;
                 blockActor->load(*state.level, *entry.blockEntityNbt, dataLoadHelper);
                 blockActor->mPosition = worldPosition;
+                if (renderComponent) renderComponent->_resetAABB();
+            }
+            if (blockActor->mType == BlockActorType::PistonArm) {
+                auto *piston = static_cast<PistonBlockActor *>(blockActor.get());
+                bool const sticky = transformedBlock->getTypeName() == "minecraft:sticky_piston";
+                piston->mSticky = sticky;
+                auto const &dir = piston->getFacingDir(region);
+                auto const armKey = std::tuple{
+                    worldPosition.x + dir.x,
+                    worldPosition.y + dir.y,
+                    worldPosition.z + dir.z
+                };
+                if (auto const *armBlock = state.worldLookup->blockAt(armKey)) {
+                    auto const &expectedArm = sticky
+                        ? VanillaBlockTypeIds::StickyPistonArmCollision().getString()
+                        : VanillaBlockTypeIds::PistonArmCollision().getString();
+                    if (armBlock->getTypeName() == expectedArm) {
+                        piston->mState = piston->mOldState = piston->mNewState = PistonState::Expanded;
+                        piston->mProgress = piston->mLastProgress = 1.0f;
+                    }
+                }
             }
             auto *actor = blockActor.get();
             actors->insert_or_assign(worldKey, std::move(blockActor));
-            auto *renderComponent = actor->_getRenderComponent();
             if (renderComponent && dispatcher.mRenderers.get()[renderComponent->getRendererId()]) {
                 state.projectedBlockActors.push_back({worldPosition, transformedBlock, actor, index});
                 available->insert(index);
@@ -174,7 +199,7 @@ void rebuildProjectionPlacement(ProjectionState &state, BlockSource &region, Blo
             state.structure, origin, settings.mirrorMode, settings.rotationTurns, layers, std::move(transformedBlocks));
     }
     state.worldLookup = state.localWorldLookup;
-    rebuildProjectedBlockActors(state, dispatcher, transformSettings, settings, state.blockActorIndices, true);
+    rebuildProjectedBlockActors(state, region, dispatcher, transformSettings, settings, state.blockActorIndices, true);
 
     // Bounds centers are stable under visibility changes and require no scan
     // over tens of millions of cells when only the placement origin changes.
