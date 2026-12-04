@@ -44,8 +44,8 @@ int runSettingsStoreTests() {
     check(!json["hud"]["projection"]["position"].contains("custom"), "unused custom coordinates omitted");
     check(canonical.ends_with('\n') && canonical.find("\n    \"interface\"") != std::string::npos, "ordered indented JSON with final newline");
     check(loadSettingsFile(path, loaded) && loaded == defaults, "all defaults round-trip");
-    check(json["interface"]["pauseMenuButton"]["enabled"] == true && json["interface"]["pauseMenuButton"]["locked"] == false
-        && !json["interface"]["pauseMenuButton"].contains("position"), "pause button defaults to an unlocked default position");
+    check(json["interface"]["pauseMenuButton"]["enabled"] == true && json["interface"]["pauseMenuButton"]["locked"] == true
+        && !json["interface"]["pauseMenuButton"].contains("position"), "pause button defaults to a locked default position");
     check(loaded.writeHudEnabled && loaded.writeHudPosition == kTopCenterHudPosition
         && json["hud"]["write"]["position"]["anchor"] == "topCenter", "independent write HUD defaults persist at top center");
     saveSettingsFile(path, loaded);
@@ -54,7 +54,7 @@ int runSettingsStoreTests() {
     Settings custom;
     custom.language = "en_US";
     custom.uiScalePercent = 140;
-    custom.pauseMenuButton = {true, PauseMenuButtonPosition{0.18f, 0.82f}, false};
+    custom.pauseMenuButton = {false, PauseMenuButtonPosition{0.18f, 0.82f}, false};
     custom.correctionFillOpacity = 0.3f; custom.correctionOutlineOpacity = 0.7f;
     custom.chunkBoundsEnabled = true;
     custom.chunkBoundsWidth = 5;
@@ -79,7 +79,7 @@ int runSettingsStoreTests() {
     check(loadSettingsFile(path, loaded) && loaded == custom, "every preference and hotkey survives structured round-trip");
     loaded.pauseMenuButton.position.reset();
     saveSettingsFile(path, loaded);
-    check(loadSettingsFile(path, loaded) && !loaded.pauseMenuButton.enabled && loaded.pauseMenuButton.locked && !loaded.pauseMenuButton.position
+    check(loadSettingsFile(path, loaded) && !loaded.pauseMenuButton.enabled && !loaded.pauseMenuButton.locked && !loaded.pauseMenuButton.position
         && !Json::parse(contents(path))["interface"]["pauseMenuButton"].contains("position"),
         "reset position omits coordinates and preserves enabled and locked preferences");
     saveSettingsFile(path, custom);

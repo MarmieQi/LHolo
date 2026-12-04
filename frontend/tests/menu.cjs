@@ -1360,7 +1360,7 @@ assert.equal(settingsState.values.uiScalePercent,100);
 assert.equal(settingsState.values.pauseMenuButtonEnabled, true);
 click(labels['label.pauseMenuButtonEnabled']); settleSettings();
 assert.equal(settingsState.values.pauseMenuButtonEnabled, false);
-assert.equal(settingsState.values.pauseMenuButtonLocked, false);
+assert.equal(settingsState.values.pauseMenuButtonLocked, true);
 const lockPosition = pageChecks().find(button => nodeText(button) === labels['label.pauseMenuButtonLocked']);
 assert(lockPosition.props.className.includes('lholo-checkbox-row'));
 const positionRow = tree.root.findAllByProps({className:'lholo-group-row'})
@@ -1368,11 +1368,11 @@ const positionRow = tree.root.findAllByProps({className:'lholo-group-row'})
 const resetPosition = positionRow.findByProps({className:'lholo-group-row-control'}).findByType('button');
 assert.equal(nodeText(resetPosition), labels['button.resetPauseMenuButtonPosition']);
 renderer.act(() => lockPosition.props.onClick()); settleSettings();
-assert.equal(settingsState.values.pauseMenuButtonLocked, true);
+assert.equal(settingsState.values.pauseMenuButtonLocked, false);
 const revisionBeforePositionReset = settingsState.hotkeysRevision;
 click(labels['button.resetPauseMenuButtonPosition']); settleSettings();
 assert.equal(JSON.parse(settingsRequests().at(-1)[3].request).action, 'resetPauseMenuButtonPosition');
-assert.equal(settingsState.values.pauseMenuButtonLocked, true);
+assert.equal(settingsState.values.pauseMenuButtonLocked, false);
 assert.equal(settingsState.hotkeysRevision, revisionBeforePositionReset);
 assert.equal(settingsState.values.pauseMenuButtonEnabled, false);
 click(labels['label.pauseMenuButtonEnabled']); settleSettings();

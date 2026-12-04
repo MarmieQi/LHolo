@@ -10,7 +10,7 @@ struct PauseMenuButtonPosition {
 };
 
 struct PauseMenuButtonSettings {
-    bool locked{};
+    bool locked{true};
     std::optional<PauseMenuButtonPosition> position;
     bool enabled{true};
     bool operator==(PauseMenuButtonSettings const&) const = default;

@@ -252,7 +252,7 @@ void readCurrent(Json const& data, Settings& out) {
     out.uiScalePercent = integer(interfaceSettings, "uiScalePercent", out.uiScalePercent, 50, 200);
     auto const pauseMenuButton = section(interfaceSettings, "pauseMenuButton");
     out.pauseMenuButton.enabled = pauseMenuButton.value("enabled", out.pauseMenuButton.enabled);
-    out.pauseMenuButton.locked = pauseMenuButton.value("locked", false);
+    out.pauseMenuButton.locked = pauseMenuButton.value("locked", out.pauseMenuButton.locked);
     if (pauseMenuButton.contains("position")) {
         auto const position = section(pauseMenuButton, "position");
         out.pauseMenuButton.position = PauseMenuButtonPosition{position.at("x").get<float>(), position.at("y").get<float>()};
