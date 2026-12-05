@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/MarmieQi/LHolo"
-version = "26.60.5"
+version = "26.60.6"
 
 [info]
 name = "LHolo"
@@ -12,6 +12,8 @@ side = "client"
 platform = "win-x64"
 preserve = [
     "mods/LHolo/config/config.json",
+    "mods/LHolo/config/palette.json",
+    "mods/LHolo/config/palette-3d.json",
     "mods/LHolo/data/tasks.json",
 ]
 
