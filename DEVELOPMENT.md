@@ -525,18 +525,18 @@ Bedrock 26.60 的 0 级地图实测中，白色混凝土相对正北一格取 `�
 
 原生 IntentFacet 必须在构造时建立 EnableNonOwnerReferences::mControlBlock；SDK 生成头文件未提供初始化构造，不能直接依赖默认空指针。销毁、discard 和 init 失败都会经过游戏基类析构。回归测试同时覆盖原生对象生命周期与前端协议；具体转储依据见 OreUI 迁移说明。
 
-OreUI 创建页使用 application/useCapture → bridge → CaptureProtocol/CaptureBindings → capture/CaptureActions。坐标文本暂存在前端，有效坐标和实体选项自动同步原生选区，不增加“应用选区”按钮；取玩家位置和捕获在现有应用控制帧执行。另存为使用独立 STA 的现代 IFileSaveDialog，关闭页面取消选择；提交前校验 revision，防止旧保存结果用于已变化的世界或选区。旧 ImGui 创建页已删除，捕获业务 API 保留。
+OreUI 世界选择页使用 WorldSelectionPanel → useWorldSelection → worldSelectionBridge → WorldSelectionBindings/CaptureProtocol → CaptureActions。世界选择和自定义导出各自发布忙碌状态与回执。坐标文本暂存在前端，有效坐标和实体选项自动同步原生选区，不增加“应用选区”按钮；取玩家位置和捕获在现有应用控制帧执行。另存为使用独立 STA 的现代 IFileSaveDialog，关闭页面取消选择；提交前校验 revision，防止旧保存结果用于已变化的世界或选区。旧 ImGui 创建页已删除，捕获业务 API 保留。
 
-“创建结构”不经过 `LoadedStructure`，也不会自动载入投影。选区端点先按每轴最小值/最大值归一化，两个端点都包含在内；导出前由 `BlockSource::areChunksFullyLoaded(min, max)` 拒绝客户端尚未完整加载的范围。
+“创建结构”不经过 `LoadedStructure`，也不会自动载入投影。选区按闭区间归一化并由 `CaptureChunkGrid` 按世界 16×16 区块切分。客户端控制帧在玩家渲染距离范围内按距离由近到远检查候选，只采已完整加载的区块，每帧最多采一个。无可采区块时等待，玩家靠近后自动续采。未加载的选区提供「开始采集」，全加载的选区和采集完成的选区提供「保存 .mcstructure」。
 
 捕获只使用 LeviLamina 26.60.0 客户端头文件确认的原版接口，并在客户端逻辑更新线程同步执行：
 
 1. `ll::service::getClientInstance()` 和 `ClientInstance::getLocalPlayer()` 获取当前客户端玩家。
 2. `Actor::getDimensionBlockSource()` 取得当前维度的 `BlockSource`。
 3. `BedrockStructureCapture` 构造使用该 Level 注册表的 `StructureTemplate`，完整初始化 `StructureSettings` 后调用 `fillFromWorld` 同步捕获；不使用只赋值四个字段的 SDK `create(region, bounds)` 便捷封装。
-4. `StructureManager::exportStructure(template, Core::Path)` 写出官方 `.mcstructure`。26.60 实际导出可使用 `format_version=2`、`compression=1` 的压缩结构标签，创建端保留原版输出；任务加载和文件预览共用上述压缩读取通路。
+4. `ChunkStructureMerger` 逐块合并两层索引、调色板、位置数据和实体，`ClientCaptureSession` 负责会话调度并在所有区块完成后保留结果，玩家确认保存路径后将合并结果载入原版模板，经 `StructureManager::exportStructure` 写出一个 `.mcstructure`。
 
-`BlockSource` 的读取会更新其 last-chunk 弱引用与直接指针缓存，引用计数的原子操作并不允许两个线程同时改写同一缓存对象。捕获入口在区块完整性校验之前检查 `mOwnerThreadID`，错误线程直接报告捕获失败并记录日志。不得从 Present 或后台线程执行区块查询，也不得用仅保护 LHolo 的互斥锁替代引擎线程归属。不得改用依赖服务端 `ll::service::getLevel()` 的 NBT 重载，不调用 `StructureBlockActor::_saveStructure()`，也不增加手工 palette、索引、实体 NBT 或备用序列化路径。捕获不每帧扫描选区，超大选区的同步捕获和写文件仍可能阻塞客户端更新。
+区块查询和捕获都在对应 `BlockSource` 所属线程执行：`capture/client/ClientCaptureSession` 运行于客户端控制帧，仅采集玩家视距内已加载区块；`capture/local/LocalCaptureSession` 运行于本地服务端 `ServerLevelTickEvent`（仅单人存档可用），读取服务端完整方块实体/实体数据，并通过 `TickingAreasManager::addTransientScopedArea` / `removeScopedAreas` 逐块临时加载与释放未加载区块。两者共同复用 `CaptureChunkGrid`、`ChunkStructureMerger`、`BedrockStructureCapture` 和 `McstructureExporter`，互不依赖。进度查询、单人可用性与取消由 `CaptureActions` 门面统一暴露给 OreUI 与独立「采集进度 HUD」。关闭菜单后继续采集；取消、退出世界或切换维度会丢弃未写盘的任务并释放临时加载区。
 
 ---
 
@@ -1215,7 +1215,8 @@ D:\games\LeviLauncher\MC\versions\1.26.60.05\mods\LHolo
 - [ ] 单独确认原有“显示整体结构边框”开关和显示未受影响，不要求与红色选区线框同时开启。
 - [ ] 导出的 `.mcstructure` 可由 LHolo 重新加载，尺寸、方向、含水层和方块实体正确。
 - [ ] “包含实体”开关产生预期差异；多人游戏中的客户端实体与容器数据限制按页面说明处理。
-- [ ] 选区包含未加载区块时拒绝导出。
+- [ ] 横跨已加载和未加载区块，先停在部分进度，再靠近续采，采齐后手动保存，只输出一个文件。取消、退出世界或切维度时不输出未完成结果。
+- [ ] 用跨区块选区验证负坐标与非整区块边缘，加载导出的文件检查方块朝向、含水副层、方块实体和普通实体。
 - [ ] 切换维度或世界后，选区、实体选项和线框资源清理。
 - [ ] 中文保存路径、默认扩展名和覆盖确认正常。
 

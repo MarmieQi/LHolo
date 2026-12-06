@@ -48,6 +48,8 @@ int runSettingsStoreTests() {
         && !json["interface"]["pauseMenuButton"].contains("position"), "pause button defaults to a locked default position");
     check(loaded.writeHudEnabled && loaded.writeHudPosition == kTopCenterHudPosition
         && json["hud"]["write"]["position"]["anchor"] == "topCenter", "independent write HUD defaults persist at top center");
+    check(loaded.captureHudEnabled && loaded.captureHudPosition == kTopCenterHudPosition
+        && json["hud"]["capture"]["position"]["anchor"] == "topCenter", "independent capture HUD defaults persist at top center");
     saveSettingsFile(path, loaded);
     check(contents(path) == canonical && !std::filesystem::exists(temporary), "stable output and completed atomic replace");
 
@@ -64,9 +66,10 @@ int runSettingsStoreTests() {
     custom.hudEnabled = false; custom.hudShowFileName = false; custom.hudShowLayer = false;
     custom.hudShowOverallProgress = true; custom.hudShowProgress = false; custom.hudShowWrongState = false;
     custom.hudShowWrongType = false; custom.hudShowExtraBlocks = false; custom.hudShowProjectedBlockName = false;
-    custom.hudPlacements = {{{true, 0.2f, 0.3f}, {true, 0.7f, 0.6f}, {true, 0.4f, 0.05f}}};
-    custom.hudScales = {75, 160, 125}; custom.hudBackgroundOpacities = {35, 80, 45};
+    custom.hudPlacements = {{{true, 0.2f, 0.3f}, {true, 0.7f, 0.6f}, {true, 0.4f, 0.05f}, {true, 0.5f, 0.15f}}};
+    custom.hudScales = {75, 160, 125, 110}; custom.hudBackgroundOpacities = {35, 80, 45, 70};
     custom.writeHudEnabled = false;
+    custom.captureHudEnabled = false;
     custom.hudPlacements[2] = {true, 0.4f, 0.05f};
     custom.guiHotkey = 'L'; custom.guiHotkeyModifiers = 1;
     custom.layerIncreaseHotkey = 135; custom.layerIncreaseHotkeyModifiers = 3; // F24

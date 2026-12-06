@@ -23,6 +23,7 @@ import { MapArtCropModal } from './pages/create/MapArtCropModal';
 import { MapArtPaletteConfirmModal, MapArtPaletteModal } from './pages/create/MapArtPaletteModal';
 import { MapArtPreviewModal } from './pages/create/MapArtPreviewModal';
 import { CreateStructurePage } from './pages/CreateStructurePage';
+import type { WorldSelectionControls } from './application/useWorldSelection';
 import type { CaptureControls } from './application/useCapture';
 import { TasksPage } from './pages/TasksPage';
 import type {TaskControls} from './application/useTasks';
@@ -37,6 +38,7 @@ export function LHoloMenu({
   labels,
   projection,
   capture,
+  worldSelection,
   transform,
   render,
   hud,
@@ -53,6 +55,7 @@ export function LHoloMenu({
   labels: MenuLabels;
   projection: ProjectionState;
   capture: CaptureControls;
+  worldSelection: WorldSelectionControls;
   transform: TransformControls;
   render: RenderSettingsControls;
   hud: HudSettingsControls;
@@ -104,6 +107,7 @@ export function LHoloMenu({
             <CreateStructurePage
               labels={labels}
               capture={capture}
+              worldSelection={worldSelection}
               mapArt={mapArt}
               preview={preview}
               initialTab={entryPage === 'createCustom' ? 'custom' : 'world'}

@@ -19,7 +19,7 @@ struct Point {
 };
 
 struct Draft {
-    CaptureMode         mode{CaptureMode::Client};
+    CaptureMode         mode{CaptureMode::Singleplayer};
     std::optional<Point> first;
     std::optional<Point> second;
     bool                includeEntities{};
@@ -45,7 +45,6 @@ Snapshot              getSnapshot();
 std::optional<Bounds> getBounds();
 void                  updateDraft(Draft const& draft);
 void                  setPointFromPlayer(PointSlot slot);
-void                  exportStructure(Draft const& draft, std::filesystem::path const& output);
 void                  clear();
 
 } // namespace lholo::structure::capture

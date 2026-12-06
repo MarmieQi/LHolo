@@ -40,6 +40,8 @@ struct Settings {
     // Material and projection HUD preferences.
     bool writeHudEnabled{true};
     int writeHudPosition{kTopCenterHudPosition};
+    bool captureHudEnabled{true};
+    int captureHudPosition{kTopCenterHudPosition};
     bool materialHudEnabled{false};
     bool materialHudStackConversion{false};
     int materialHudMaxItems{kDefaultMaterialHudItems};

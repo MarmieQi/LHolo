@@ -5,6 +5,7 @@
 
 #include "i18n/Translator.h"
 #include "structure/StructureLoader.h"
+#include "structure/capture/CaptureActions.h"
 #include "structure/capture/CaptureBounds.h"
 #include "structure/formats/StructureFileLimits.h"
 
@@ -16,8 +17,14 @@
 #include "mc/world/item/SaveContext.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/BlockSource.h"
+#include "mc/world/level/Level.h"
 #include "mc/world/level/block/Block.h"
+#include "mc/world/level/block/BlockType.h"
 #include "mc/world/level/block/actor/BlockActor.h"
+#include "mc/world/level/material/Material.h"
+#include "mc/world/level/levelgen/structure/StructureBlockPalette.h"
+#include "mc/world/level/levelgen/structure/StructureTemplate.h"
+#include "mc/world/level/levelgen/structure/StructureTemplateData.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -35,12 +42,88 @@ LocalPlayer* currentLocalPlayer() {
     return client ? client->getLocalPlayer() : nullptr;
 }
 
+PreviewBuildResult buildPreviewFromCapturedNbt(CompoundTag const& nbt, LocalPlayer& player) {
+    auto& region = player.getDimensionBlockSource();
+    StructureTemplate native{"lholo:capture_preview", player.getLevel().getUnknownBlockTypeRegistry()};
+    if (!native.load(nbt)) return {{}, i18n::tr(i18n::TextKey::PreviewFailed)};
+    auto const& data = native.mStructureTemplateData.get();
+    auto const size = data.mSize.get();
+    if (size.x <= 0 || size.y <= 0 || size.z <= 0) return {{}, i18n::tr(i18n::TextKey::PreviewFailed)};
+    if (size.y > region.getMaxHeight() - region.getMinHeight()) {
+        return {{}, i18n::tr(i18n::TextKey::PreviewHeightLimit)};
+    }
+    auto const* palette = data.getPalette("default");
+    if (!palette) return {{}, i18n::tr(i18n::TextKey::PreviewFailed)};
+    auto const& main = data.mBlockIndices.get();
+    auto const& extra = data.mExtraBlockIndices.get();
+    auto const volume = static_cast<std::uint64_t>(size.x) * size.y * size.z;
+    if (main.size() != volume || (extra && extra->size() != volume)) {
+        return {{}, i18n::tr(i18n::TextKey::PreviewFailed)};
+    }
+
+    auto const paletteCount = palette->mStructurePaletteIdToSerializationId.get().size();
+    std::vector<Block const*> resolvedPalette(paletteCount, nullptr);
+    auto const& unknownRegistry = native.mUnknownBlockRegistry.get();
+    for (std::size_t id = 0; id < paletteCount; ++id) {
+        resolvedPalette[id] = palette->tryGetBlock(static_cast<int>(id), unknownRegistry);
+    }
+    auto resolve = [&](int id) -> Block const* {
+        if (id < 0 || static_cast<std::size_t>(id) >= resolvedPalette.size()) return nullptr;
+        return resolvedPalette[static_cast<std::size_t>(id)];
+    };
+
+    auto loaded = std::make_shared<LoadedStructure>();
+    loaded->sizeX = size.x;
+    loaded->sizeY = size.y;
+    loaded->sizeZ = size.z;
+    loaded->volume = volume;
+    auto const& posData = palette->mBlockPositionData.get();
+    auto const yz = static_cast<std::size_t>(size.y) * size.z;
+
+    for (std::size_t index = 0; index < volume; ++index) {
+        auto const* primary = resolve(main[index]);
+        auto const* secondary = extra ? resolve((*extra)[index]) : nullptr;
+        Block const* body{};
+        Block const* extraLiquid{};
+        if (primary && !primary->isAir()) {
+            if (primary->getBlockType().mMaterial->mLiquid) extraLiquid = primary;
+            else body = primary;
+        }
+        if (secondary && !secondary->isAir() && secondary->getBlockType().mMaterial->mLiquid) extraLiquid = secondary;
+        if (!body && !extraLiquid) continue;
+
+        if (loaded->renderBlocks.size() >= kMaxPreviewRenderBlocks) {
+            return {{}, i18n::tr(i18n::TextKey::CaptureStatusSizeLimit)};
+        }
+
+        std::shared_ptr<CompoundTag const> blockEntity;
+        if (body) {
+            if (auto it = posData.find(index); it != posData.end() && it->second.mBlockEntityData.get()) {
+                blockEntity = std::make_shared<CompoundTag>(*it->second.mBlockEntityData.get());
+            }
+        }
+        int const x = static_cast<int>(index / yz);
+        int const y = static_cast<int>((index / size.z) % size.y);
+        int const z = static_cast<int>(index % size.z);
+        loaded->renderBlocks.push_back(StructureBlock{x, y, z, body, extraLiquid, std::move(blockEntity)});
+        if (body) ++loaded->primaryBlocks;
+        if (extraLiquid) ++loaded->secondaryBlocks;
+    }
+    loaded->hasAirCells = loaded->renderBlocks.size() < loaded->volume;
+    return {std::move(loaded), {}};
+}
+
 } // namespace
 
 PreviewBuildResult buildWorldSelectionPreview(Draft const& draft) {
     auto* player = currentLocalPlayer();
     if (!player) return {{}, i18n::tr(i18n::TextKey::CaptureStatusNoWorld)};
     if (!draft.first || !draft.second) return {{}, i18n::tr(i18n::TextKey::CaptureStatusNeedBothPoints)};
+
+    auto const snapshot = getSnapshot();
+    if (auto const capturedNbt = readyCaptureNbt(snapshot.revision)) {
+        return buildPreviewFromCapturedNbt(*capturedNbt, *player);
+    }
 
     Bounds const bounds{
         {std::min(draft.first->x, draft.second->x),

@@ -38,7 +38,9 @@ TasksPage → application/useTasks → platform/taskBridge
     → tasks/TaskCatalog + TaskStore
     → structure/StructureFileLoader + IndependentTaskFiles/TaskProjectionView → StructureSession → projection
 
-CreateStructurePage → useCapture → CaptureBindings / CaptureProtocol → CaptureActions
+WorldSelectionPanel → useWorldSelection → worldSelectionBridge
+    → WorldSelectionBindings / CaptureProtocol → CaptureActions → StructureCapture
+CustomStructurePanel → useCustomStructure / useCapture → CaptureBindings / CaptureProtocol → CaptureActions
 
 useProjectionState → platform/bridge → MenuBindings（只读世界/投影上下文）
 useMaterials → platform/bridge → MenuBindings → MaterialTracker（当前选中文件）
@@ -80,17 +82,18 @@ ProjectionActions 在现有应用控制帧统一执行加载、关闭和恢复�
 
 - 创建结构页默认打开「从世界选择」，沿用坐标选区和导出流程。「自定义」输入 X、Y、Z 三个正整数，再通过「添加层」进入二级页面，默认选中第一个未配置的层。层号可输入单层 `1` 或范围 `1-20`，包含首尾两层。列表按填充范围显示，可编辑或删除整条范围，范围之间不能重叠。保存返回分层列表，直接返回舍弃本次编辑。方块支持按名称或 ID 补全，候选以「名称(标识符)」显示。搜索框随当前文字宽度伸缩，选中方块的图标位于输入框内，输入提示位于框外。每层使用所选方块的原版默认状态，未配置的层导出为显式空气。缩小高度时保留越界的范围，编辑或删除后才可导出。
 - CustomStructurePanel 显示尺寸和层列表，CustomLayerEditorPage 显示二级编辑页，useCustomStructure 在两页间保留填充区间草稿，LHoloAutocomplete 管理候选交互。首次打开自定义页通过 CaptureBindings 请求原版方块目录，语言切换时重新发布名称，逐键输入在前端匹配。CaptureProtocol 校验尺寸及每条填充的零基闭区间，拒绝重叠。CaptureActions 复用保存对话框与客户端逻辑帧，McstructureExporter 按区间填充索引并生成 format 2 `.mcstructure`，每次最多生成 65,536 个索引，体积受 NBT IntArray 长度约束。自定义导出可在主菜单使用，无需读取世界。浏览器预览使用同一编辑器与模拟目录。
+- 世界选择与自定义各自持有请求 ID、忙碌状态及回执。两个绑定复用文件选择服务的全局对话框互斥。世界导出请求显式指定客户端模式，单人存档模式待实现后开放。
 - 只提供现有客户端模式。每个点使用一个输入框，可输入或粘贴空白分隔的三个坐标（如 `215.8 63 -13.9`），也可记录玩家脚下坐标。自动同步时直接去掉小数部分，失焦后显示截断后的整数。未填满三个坐标或截断后超出 int32 范围时禁止提交。
 - 创建页沿用旧 UI 的操作集合：两处“使用当前位置”、包含实体、清除选区、导出 .mcstructure，不增加“应用选区”按钮。坐标文本换页保留，有效坐标和实体开关自动提交给原生会话，原有红色线框随原生选区更新；不完整或越界的文本保留对应点的上一次有效值，禁止导出无效输入。重新开屏从原生会话恢复，不写配置。
-- 自动同步同一时刻只有一个请求，连续输入合并到最新草稿；较早的应答不覆盖新文本，应答后继续同步最新内容。自动同步期间允许继续编辑，取位置、清除、导出等操作等待当前请求结束；外部选区/世界变化仍以原生快照为准。
+- 自动同步同一时刻只有一个请求，连续输入合并到最新草稿；较早的应答不覆盖新文本，应答后继续同步最新内容。自动同步期间允许继续编辑，取位置、清除、开始采集和保存等操作等待当前请求结束；外部选区/世界变化仍以原生快照为准。
 - 显示包含两端点的尺寸与体积；可视按钮、输入框和勾选框由 components/LHoloControls.tsx 自行绘制，沿用 LHolo 既有深色样式和排版。点位标签、固定宽度的 XYZ 输入框与取当前位置按钮同排，空间不足时换行。platform/native 只暴露原版焦点/激活原语，版本符号只在 runtime_adapter.js 中解析，不再直接使用 Form.TextField、BaseTextField 或 Switch 的可视组件。
-- 记录位置、坐标/实体自动同步、清除与导出先进入 CaptureActions，现有应用控制帧统一执行。捕获调用原有 StructureTemplate / exporter，同步读取世界，不把 BlockSource 移到后台线程。
+- 记录位置、坐标/实体自动同步、清除、开始采集和保存先进入 CaptureActions，现有应用控制帧统一执行。捕获调用原有 StructureTemplate / exporter，同步读取世界，不把 BlockSource 移到后台线程。
 - 导出使用独立 STA 上的现代 IFileSaveDialog，默认 structure.mcstructure，仅允许 .mcstructure，保留覆盖确认。取消不改选区、不触发导出、不自动载入投影。
-- 保存期间禁用编辑和重复提交；关闭菜单取消未完成保存选择。已提交应用控制帧的操作由业务层完成。
+- 选区未完整加载时显示「开始采集」。采集直接启动，关闭菜单后继续，页面和原生 HUD 展示同一份进度。选区已经完整加载或分区采集完成时显示「保存 .mcstructure」，此时才打开另存为。关闭菜单取消未完成的另存为；已采数据保留到选区、实体选项或世界上下文变化。
 - 每个请求携带选区 revision 和请求 id；捕获前再次校验世界及 revision。换世界/维度或旧菜单修改选区后，旧保存结果不能导出到新上下文。
-- 当前未加载区块拒绝捕获、实体完整性限制、导出错误沿用原有实现及文案。
+- 分区采集以世界区块为单位，未加载部分保持待采。保存全加载的选区时在控制帧重新检查加载状态，再调用原版捕获和导出。三维预览仍要求整个选区完整加载。普通实体和容器数据的完整性取决于客户端收到的数据。
 
-捕获适配集中在 `structure/capture/BedrockStructureCapture`：直接构造使用当前 BlockSource 所属 Level 注册表的原版模板，完整初始化 StructureSettings 后调用已声明的 `fillFromWorld`，不使用仅初始化四个字段的 SDK `create(region, bounds)` 便捷封装。进入原版前用 int64 计算选区边长，检查 format-1 NBT 的 int32 索引容量和当前维度高度，不以任意小体积阈值限制正常选区。区块完整性查询与捕获均在客户端逻辑更新线程执行，并在首次区块查询前检查 BlockSource 的 mOwnerThreadID；不得从 DXGI Present 或保存对话框线程读取区块，因为原版读取会改写 last-chunk 缓存。`[capture]` 日志记录起点、尺寸、体积、实体选项，以及捕获完成/写文件完成的累计耗时；只在导出时输出，不逐帧扫描。C++ 异常转为对应阶段的现有错误提示，不吞掉堆损坏等 SEH。捕获和写文件仍同步执行，超大选区的卡顿尚未消除；须用原复现选区实机验证，不以逻辑测试代替。
+捕获适配通过 `BedrockStructureCapture` 调用原版 `fillFromWorld`，`structure/capture/client/ClientCaptureSession` 在控制帧检查每个区块、限制每帧采集一个并合并结果。方块实体位置按全选区索引重映射，普通实体保留原版世界坐标并按 `UniqueID` 去重。采齐后保留结果，玩家确认保存路径后用原版模板导出。单人存档模式保留独立模式入口。格式依据见 [Bedrock 结构格式](https://wiki.bedrock.dev/nbt/mcstructure.html)。
 
 ## 结构变换接入
 
@@ -162,8 +165,10 @@ lholo.transform.intent 接收 {id, context, field, expected, value}；lholo:tran
 | C++ → JS | lholo:projection | worldAvailable / loading / hasProjection |
 | C++ → JS | lholo:materials | ready / progressReady / progressScanning / scope:"all"\|"render" / items:[{displayName, nameKey, typeName, iconId, count, missing, available}] |
 | C++ → JS | lholo:preview-custom-draft | 从自定义结构预览返回创建页时恢复尺寸与分层草稿 |
-| JS → C++ | facet:discard / facet:request | lholo.capture.intent，同名固定 id；payload.request 为 JSON 字符串：id / revision / action / draft |
-| C++ → JS | lholo:capture | draft / revision / ack / worldAvailable / busy / status / error |
+| JS → C++ | lholo.world-selection.intent（facet） | id / revision / action / draft（含 mode:"client"\|"singleplayer"），开始采集与保存分别用 action:"start" 和 action:"save"，均需匹配 mode；取消使用 action:"cancel" |
+| C++ → JS | lholo:world-selection | draft / revision / ack / worldAvailable / singleplayerAvailable / busy / status / error / capture:{active,ready,selectionLoaded,done,total,phase} |
+| JS → C++ | lholo.capture.intent（facet） | action:"exportCustom" / id / size / layers |
+| C++ → JS | lholo:capture | ack / worldAvailable / busy / customStatus / maxCustomCells / maxRequestBytes / error |
 | JS → C++ | lholo.transform.intent（facet） | id / context / field / expected / value |
 | C++ → JS | lholo:transform | values / context / ack / accepted |
 | JS → C++ | lholo.render.intent（facet） | id / context / axis / changes |
@@ -173,7 +178,7 @@ lholo.transform.intent 接收 {id, context, field, expected, value}；lholo:tran
 | C++ → JS | lholo:settings | values / hotkeys / languages / consent / hotkeysRevision / context / ack / accepted |
 | C++ → JS | lholo:menu-labels | 现有 i18n 翻译字典 JSON |
 
-带参动作复用原版 facet 激活的类型化 payload（IFacet::init 的标量 map），不读取空壳 ArgumentsBinder。桥接为 tasks/capture/transform/render/settings 的固定意图名注册 IntentFacet，只在当前菜单打开时接收，经各自协议校验进入对应业务队列。每次发送先 discard 同名实例再 request，避免累积实例。带参通道和输入控件仍需实机验收，隔离测试不代表游戏内闭环已验证。
+带参动作复用原版 facet 激活的类型化 payload（IFacet::init 的标量 map），不读取空壳 ArgumentsBinder。桥接为 tasks/world-selection/capture/transform/render/settings 的固定意图名注册 IntentFacet，只在当前菜单打开时接收，经各自协议校验进入对应业务队列。每次发送先 discard 同名实例再 request，避免累积实例。带参通道和输入控件仍需实机验收，隔离测试不代表游戏内闭环已验证。
 
 桥接回调只登记请求；View update 的当前 LHolo 页面执行绑定和读取快照。
 快照仅首次 ready、忙碌状态变化或结果变化时发送。

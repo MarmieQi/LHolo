@@ -40,34 +40,71 @@ std::optional<structure::capture::CustomStructure> parseCustomStructure(nlohmann
     return custom;
 }
 
+namespace {
+bool validId(nlohmann::json const& value) {
+    return value.is_number_unsigned() && value.get<std::uint64_t>() <= 9007199254740991ULL;
+}
+}
+
 std::optional<structure::capture::Request> parseCaptureIntent(std::string_view payload) {
     using namespace structure::capture;
     if (payload.size() > kCaptureIntentMaxBytes) return std::nullopt;
     try {
         auto const value = nlohmann::json::parse(payload);
-        auto validId = [](auto const& number) {
-            return number.is_number_unsigned() && number.template get<std::uint64_t>() <= 9007199254740991ULL;
-        };
-        if (!value.is_object() || !validId(value.at("id")) || !validId(value.at("revision"))
-            || value.at("id").get<std::uint64_t>() == 0) return std::nullopt;
+        if (value.at("action") != "exportCustom" || !validId(value.at("id")) || value.at("id") == 0)
+            return std::nullopt;
+        auto custom = parseCustomStructure(value);
+        if (!custom) return std::nullopt;
+        Request request;
+        request.action = Action::ExportCustom;
+        request.id = value.at("id").get<std::uint64_t>();
+        request.custom = std::move(*custom);
+        return request;
+    } catch (std::exception const&) { return std::nullopt; }
+}
+
+std::optional<structure::capture::Request> parseWorldSelectionIntent(std::string_view payload) {
+    using namespace structure::capture;
+    if (payload.size() > kWorldSelectionIntentMaxBytes) return std::nullopt;
+    try {
+        auto const value = nlohmann::json::parse(payload);
+        auto const action = value.at("action").get<std::string>();
+        if (action == "cancel") {
+            Request request;
+            request.action = Action::Cancel;
+            return request;
+        }
+        if (!validId(value.at("id")) || value.at("id") == 0 || !validId(value.at("revision")))
+            return std::nullopt;
         Request request;
         request.id = value.at("id").get<std::uint64_t>();
         request.revision = value.at("revision").get<std::uint64_t>();
-        auto const action = value.at("action").get<std::string>();
-        if (action == "exportCustom") {
-            auto custom = parseCustomStructure(value);
-            if (!custom) return std::nullopt;
-            request.custom = std::move(*custom);
-            request.action = Action::ExportCustom;
-            return request;
-        }
+        auto parseMode = [](nlohmann::json const& modeValue) -> std::optional<CaptureMode> {
+            if (!modeValue.is_string()) return std::nullopt;
+            auto const mode = modeValue.get<std::string>();
+            if (mode == "client") return CaptureMode::Client;
+            if (mode == "singleplayer") return CaptureMode::Singleplayer;
+            return std::nullopt;
+        };
         if (action == "apply") request.action = Action::Apply;
         else if (action == "first") request.action = Action::FirstFromPlayer;
         else if (action == "second") request.action = Action::SecondFromPlayer;
         else if (action == "clear") request.action = Action::Clear;
-        else if (action == "export") request.action = Action::Export;
+        else if (action == "start" || action == "save") {
+            auto const mode = parseMode(value.at("mode"));
+            if (!mode) return std::nullopt;
+            request.action = action == "start" ? Action::Start : Action::Save;
+            request.draft.mode = *mode;
+        }
         else return std::nullopt;
         auto const& draft = value.at("draft");
+        if (draft.contains("mode")) {
+            auto const draftMode = parseMode(draft.at("mode"));
+            if (!draftMode) return std::nullopt;
+            if ((request.action == Action::Start || request.action == Action::Save) && *draftMode != request.draft.mode)
+                return std::nullopt;
+            request.draft.mode = *draftMode;
+        }
         if (!draft.at("includeEntities").is_boolean()) return std::nullopt;
         request.draft.includeEntities = draft.at("includeEntities").get<bool>();
         auto parsePoint = [](auto const& point) -> std::optional<Point> {
@@ -84,7 +121,7 @@ std::optional<structure::capture::Request> parseCaptureIntent(std::string_view p
         };
         request.draft.first = parsePoint(draft.at("first"));
         request.draft.second = parsePoint(draft.at("second"));
-        if (request.action == Action::Export && (!request.draft.first || !request.draft.second)) return std::nullopt;
+        if ((request.action == Action::Start || request.action == Action::Save) && (!request.draft.first || !request.draft.second)) return std::nullopt;
         return request;
     } catch (std::exception const&) { return std::nullopt; }
 }

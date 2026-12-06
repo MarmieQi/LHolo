@@ -1,3 +1,4 @@
+import type {WorldSelectionState} from '../src/platform/worldSelectionBridge';
 import type {CaptureState, ProjectionState, MaterialsState, MaterialItem, MenuLabels, TransformState, TransformEdit, RenderState, RenderEdit} from '../src/platform/bridge';
 import type {TaskState} from '../src/platform/taskBridge';
 import {createPreviewSettings} from './settings';
@@ -32,9 +33,13 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
 
   let materials: MaterialsState = {ready:false,progressReady:false,progressScanning:false,scope:'all',items:[]};
   let projection: ProjectionState = {worldAvailable:true,loading:false,hasProjection:false};
-  let capture: CaptureState = {
-    draft:{first:null,second:null,includeEntities:false},revision:0,ack:0,
-    worldAvailable:true,busy:false,status:labels['captureStatus.needTwoPoints'],customStatus:'',maxCustomCells:2147483647,maxRequestBytes:262144,error:'',
+  let customCapture: CaptureState = {
+    ack:0,worldAvailable:true,busy:false,customStatus:'',maxCustomCells:2147483647,maxRequestBytes:262144,error:'',
+  };
+  let worldSelection: WorldSelectionState = {
+    draft:{mode:'singleplayer',first:null,second:null,includeEntities:false},revision:0,ack:0,
+    worldAvailable:true,singleplayerAvailable:true,busy:false,status:labels['captureStatus.needTwoPoints'],error:'',
+    capture:{active:false,ready:false,selectionLoaded:false,done:0,total:0,phase:''},
   };
   const emit = (name: string, value: unknown) => {
     const payload = JSON.stringify(value);
@@ -45,7 +50,8 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
     emit('lholo:preview',previewStatus);
     emit('lholo:write', {ack:0,worldRevision:0,busy:false,localAvailable:false,commandAvailable:false,mode:"local",targetName:"",skipAir:false,skipPlaced:false,progress:{active:false,canResume:false,done:0,total:0,failedSkipped:0,state:""},dimension:null,result:''});
     emit('lholo:materials',materials);
-    emit('lholo:capture',capture);
+    emit('lholo:capture',customCapture);
+    emit('lholo:world-selection',worldSelection);
     emit('lholo:transform',transform);
     emit('lholo:render',render);
     settings.publish();
@@ -106,26 +112,44 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
         queueMicrotask(publish); return;
       }
       if (name === 'facet:request' && args[0] === 'lholo.capture.intent') {
+        if (customCapture.busy) return;
+        const {id} = JSON.parse((args[2] as {request: string}).request);
+        customCapture = {...customCapture, ack:id, busy:true, customStatus:'', error:''}; publish();
+        later(() => { customCapture = {...customCapture, busy:false, customStatus:'开发预览：已模拟导出，未生成结构文件'}; });
+        return;
+      }
+      if (name === 'facet:request' && args[0] === 'lholo.world-selection.intent') {
         const request = JSON.parse((args[2] as { request: string }).request);
-        if (capture.busy) return;
-        if (request.action === 'exportCustom') {
-          capture = { ...capture, ack: request.id, busy: true, customStatus: '', error: '' }; publish();
-          later(() => { capture = { ...capture, busy: false, customStatus: '开发预览：已模拟导出，未生成结构文件' }; });
+        if (request.action === 'cancel' && worldSelection.capture.active) {
+          worldSelection = {...worldSelection, busy:false, capture:{...worldSelection.capture, active:false,
+            phase:labels['captureStatus.cancelled']}};
+          publish();
           return;
         }
-        if (!capture.worldAvailable || request.revision !== capture.revision) {
-          capture = { ...capture, ack: request.id, error: labels['oreui.captureChanged'] }; publish(); return;
+        if (worldSelection.busy) return;
+        if (!worldSelection.worldAvailable || request.revision !== worldSelection.revision) {
+          worldSelection = { ...worldSelection, ack: request.id, error: labels['oreui.captureChanged'] }; publish(); return;
         }
-        capture = { ...capture, draft: request.draft, ack: request.id, error: '' };
-        if (request.action === 'clear') capture.draft = { first: null, second: null, includeEntities: false };
-        else if (request.action === 'first') capture.draft.first = { x: -79, y: -60, z: 43 };
-        else if (request.action === 'second') capture.draft.second = { x: -80, y: -60, z: 29 };
-        capture = { ...capture, revision: capture.revision + 1,
-          status: labels[capture.draft.first && capture.draft.second
+        worldSelection = { ...worldSelection, draft: request.draft, ack: request.id, error: '' };
+        if (request.action === 'clear') worldSelection.draft = { mode: 'singleplayer', first: null, second: null, includeEntities: false };
+        else if (request.action === 'first') worldSelection.draft.first = { x: -79, y: -60, z: 43 };
+        else if (request.action === 'second') worldSelection.draft.second = { x: -80, y: -60, z: 29 };
+        worldSelection = { ...worldSelection, revision: worldSelection.revision + 1,
+          status: labels[worldSelection.draft.first && worldSelection.draft.second
             ? 'captureStatus.selectionReady' : 'captureStatus.needTwoPoints'] };
-        if (request.action === 'export') {
-          capture = { ...capture, busy: true }; publish();
-          later(() => { capture = { ...capture, busy: false, status: '开发预览：已模拟导出，未生成结构文件' }; });
+        if (request.action === 'start') {
+          worldSelection = {...worldSelection, busy:true, capture:{active:true,ready:false,selectionLoaded:false,done:1,total:2,
+            phase:labels['captureStatus.waitingChunks']}};
+          publish();
+          later(() => {
+            if (!worldSelection.capture.active || worldSelection.ack !== request.id) return;
+            worldSelection = {...worldSelection, busy:false, capture:{active:false,ready:true,selectionLoaded:false,done:2,total:2,
+              phase:labels['captureStatus.readyToSave']}};
+          });
+        } else if (request.action === 'save') {
+          worldSelection = {...worldSelection, capture:{...worldSelection.capture,
+            phase:'开发预览：已模拟导出，未生成结构文件'}};
+          publish();
         } else publish();
         return;
       }
@@ -159,16 +183,17 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
     render={...render,context:render.context+1};
     transform={...transform,context:transform.context+1,values:{rotation:0,mirror:0,x:0,y:0,z:0}};
     projection={...projection,loading:false,worldAvailable:name!=='no-world'};
-    capture={...capture,busy:false,worldAvailable:name!=='no-world',revision:capture.revision+1,error:''};
+    customCapture={...customCapture,busy:false,worldAvailable:projection.worldAvailable,error:''};
+    worldSelection={...worldSelection,busy:false,worldAvailable:name!=='no-world',revision:worldSelection.revision+1,error:'',capture:{active:false,ready:false,selectionLoaded:false,done:0,total:0,phase:''}};
     if(name==='loaded') {
       projection={...projection,hasProjection:true};render={...render,maximum:[11,15,4]};
       materials={ready:true,progressReady:true,progressScanning:false,scope:'all',items:previewMaterials};
     } else if(name==='selection') {
-      capture={...capture,status:labels['captureStatus.selectionReady'],draft:{first:{x:-79,y:-60,z:43},second:{x:-80,y:-60,z:29},includeEntities:false}};
+      worldSelection={...worldSelection,status:labels['captureStatus.selectionReady'],draft:{mode:'singleplayer',first:{x:-79,y:-60,z:43},second:{x:-80,y:-60,z:29},includeEntities:false}};
     } else if(name==='no-world'||name==='reset') {
       projection={...projection,hasProjection:false};materials={ready:false,progressReady:false,progressScanning:false,scope:'all',items:[]};
       render={...render,maximum:[0,0,0],values:{...render.values,axis:0,mode:0,layer:0}};
-      capture={...capture,status:labels[name==='no-world'?'captureStatus.noWorld':'captureStatus.needTwoPoints'],draft:{first:null,second:null,includeEntities:false}};
+      worldSelection={...worldSelection,status:labels[name==='no-world'?'captureStatus.noWorld':'captureStatus.needTwoPoints'],draft:{mode:'singleplayer',first:null,second:null,includeEntities:false}};
     }
     tasks.context(projection.worldAvailable,projection.hasProjection);
     publish();notice('开发预览：已切换模拟状态。');

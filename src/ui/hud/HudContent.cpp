@@ -19,21 +19,31 @@ std::string text(TextKey key, Args... args) {
     result.resize(static_cast<std::size_t>(length));
     return result;
 }
-}
 
-HudPanel makeWriteHud(WriteHudData const& data, int position, std::uint64_t now) {
+HudPanel makeProgressHud(WriteHudData const& data, int position, std::uint64_t now, TextKey file, TextKey progress) {
     HudPanel panel{position, {}};
     if (!data.operation || (!data.active && (!data.finishedAt || now - data.finishedAt >= 2500))) return panel;
-    panel.lines.push_back({text(TextKey::HudWriteFile, data.fileName.c_str())});
+    panel.lines.push_back({data.fileName.empty() && file == TextKey::HudCaptureFile
+        ? i18n::tr(TextKey::HudCaptureTitle) : text(file, data.fileName.c_str())});
     if (data.progressKnown) {
         auto const percent = data.total ? static_cast<unsigned>(data.done * 100 / data.total) : 100u;
-        panel.lines.push_back({text(TextKey::HudWriteProgress, static_cast<unsigned long long>(data.done),
+        panel.lines.push_back({text(progress, static_cast<unsigned long long>(data.done),
             static_cast<unsigned long long>(data.total), percent)});
         if (data.failedSkipped) panel.lines.push_back({text(TextKey::WriteWorldCommandFailedSkipped,
             static_cast<unsigned long long>(data.failedSkipped))});
     }
     if (data.phase != TextKey::Count) panel.lines.push_back({i18n::tr(data.phase)});
     return panel;
+}
+
+} // namespace
+
+HudPanel makeWriteHud(WriteHudData const& data, int position, std::uint64_t now) {
+    return makeProgressHud(data, position, now, TextKey::HudWriteFile, TextKey::HudWriteProgress);
+}
+
+HudPanel makeCaptureHud(WriteHudData const& data, int position, std::uint64_t now) {
+    return makeProgressHud(data, position, now, TextKey::HudCaptureFile, TextKey::HudCaptureProgress);
 }
 
 HudPanel makeProjectionHud(structure::detail::HudStateSnapshot const& s, ProjectionHudData const& d) {

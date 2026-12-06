@@ -61,7 +61,7 @@ export function CustomStructurePanel({ labels, capture, preview, editor }: {
     {capture.customRequestTooLarge && <div className="lholo-settings-note">{labels['capture.tooManyLayers']}</div>}
     {preview.error && <div className="lholo-settings-note">{preview.error}</div>}
     {capture.state?.customStatus && <div className="lholo-status">{capture.state.customStatus}</div>}
-    {capture.editingBusy && <div className="lholo-settings-note">{labels['oreui.captureBusy']}</div>}
+    {capture.busy && <div className="lholo-settings-note">{labels['oreui.captureBusy']}</div>}
     {capture.state?.error && <div className="lholo-settings-note">{capture.state.error}</div>}
   </>;
 }

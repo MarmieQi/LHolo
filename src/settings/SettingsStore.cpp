@@ -125,6 +125,7 @@ void normalize(Settings& s) {
     s.correctionOutlineOpacity = finite(s.correctionOutlineOpacity, 0, 1);
     s.materialHudMaxItems = std::clamp(s.materialHudMaxItems, kMinMaterialHudItems, kMaxMaterialHudItems);
     s.writeHudPosition = std::clamp(s.writeHudPosition, 0, kTopCenterHudPosition);
+    s.captureHudPosition = std::clamp(s.captureHudPosition, 0, kTopCenterHudPosition);
     s.hudPosition = std::clamp(s.hudPosition, 0, 3);
     s.materialHudPosition = std::clamp(s.materialHudPosition, 0, 3);
     for (std::size_t n = 0; n < kHudPanelCount; ++n) {
@@ -239,7 +240,8 @@ void readLayout(Json const& panel, Settings& out, std::size_t n, int& anchor) {
     auto const position = section(panel, "position");
     auto const name = position.value("anchor", std::string{Anchors[anchor]});
     auto const found = std::find(Anchors.begin(), Anchors.end(), name);
-    if (found == Anchors.end() || (n != static_cast<std::size_t>(HudPanelId::Write) && found - Anchors.begin() > 3)) throw std::invalid_argument("Unknown HUD anchor: " + name);
+    bool const allowTopCenter = n == static_cast<std::size_t>(HudPanelId::Write) || n == static_cast<std::size_t>(HudPanelId::Capture);
+    if (found == Anchors.end() || (!allowTopCenter && found - Anchors.begin() > 3)) throw std::invalid_argument("Unknown HUD anchor: " + name);
     anchor = static_cast<int>(found - Anchors.begin());
     if (position.contains("custom")) {
         auto const custom = section(position, "custom");
@@ -293,6 +295,9 @@ void readCurrent(Json const& data, Settings& out) {
     auto const write = section(hud, "write");
     out.writeHudEnabled = write.value("enabled", out.writeHudEnabled);
     readLayout(write, out, 2, out.writeHudPosition);
+    auto const capture = section(hud, "capture");
+    out.captureHudEnabled = capture.value("enabled", out.captureHudEnabled);
+    readLayout(capture, out, 3, out.captureHudPosition);
     auto const input = section(data, "input");
     out.altWheelOffsetEnabled = input.value("altWheelOffset", out.altWheelOffsetEnabled);
     auto const hotkeys = section(input, "hotkeys");
@@ -336,7 +341,9 @@ Json encode(Settings s) {
                 {"itemsPerPage", s.materialHudMaxItems}, {"position", position(s, 1, s.materialHudPosition)},
                 {"scalePercent", s.hudScales[1]}, {"backgroundOpacityPercent", s.hudBackgroundOpacities[1]}}},
             {"write", {{"enabled", s.writeHudEnabled}, {"position", position(s, 2, s.writeHudPosition)},
-                {"scalePercent", s.hudScales[2]}, {"backgroundOpacityPercent", s.hudBackgroundOpacities[2]}}}}},
+                {"scalePercent", s.hudScales[2]}, {"backgroundOpacityPercent", s.hudBackgroundOpacities[2]}}},
+            {"capture", {{"enabled", s.captureHudEnabled}, {"position", position(s, 3, s.captureHudPosition)},
+                {"scalePercent", s.hudScales[3]}, {"backgroundOpacityPercent", s.hudBackgroundOpacities[3]}}}}},
         {"input", {{"altWheelOffset", s.altWheelOffsetEnabled}, {"hotkeys", std::move(hotkeys)}}}
     };
 }

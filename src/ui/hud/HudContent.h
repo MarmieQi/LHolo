@@ -36,6 +36,7 @@ struct HudContent {
     HudPanel projection;
     HudPanel materials;
     HudPanel write;
+    HudPanel capture;
 };
 struct ProjectionHudData {
     std::string fileName;
@@ -54,6 +55,7 @@ struct WriteHudData {
     std::uint64_t failedSkipped{};
 };
 HudPanel makeWriteHud(WriteHudData const& data, int position, std::uint64_t now);
+HudPanel makeCaptureHud(WriteHudData const& data, int position, std::uint64_t now);
 
 // Pure presentation rules, independent of native font/context and game objects.
 HudPanel makeProjectionHud(structure::detail::HudStateSnapshot const& settings, ProjectionHudData const& data);

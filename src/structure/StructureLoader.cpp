@@ -333,6 +333,8 @@ void loadSettings() {
         setMaterialHudEnabled(settings.materialHudEnabled);
         uiState().setWriteHudEnabled(settings.writeHudEnabled);
         uiState().setWriteHudPosition(settings.writeHudPosition);
+        uiState().setCaptureHudEnabled(settings.captureHudEnabled);
+        uiState().setCaptureHudPosition(settings.captureHudPosition);
         uiState().setMaterialHudStackConversion(settings.materialHudStackConversion);
         uiState().setMaterialHudMaxItems(settings.materialHudMaxItems);
         setMaterialHudPosition(settings.materialHudPosition);
@@ -421,6 +423,8 @@ void saveSettings() {
         settings.hudPosition = hud.position;
         settings.writeHudEnabled = uiState().writeHudEnabled();
         settings.writeHudPosition = uiState().writeHudPosition();
+        settings.captureHudEnabled = uiState().captureHudEnabled();
+        settings.captureHudPosition = uiState().captureHudPosition();
         settings.hudPlacements = uiState().hudPlacements();
         settings.hudBackgroundOpacities = uiState().hudBackgroundOpacities();
         settings.hudScales = uiState().hudScales();

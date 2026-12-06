@@ -380,6 +380,10 @@ bool StructureUiState::writeHudEnabled() const { return mWriteHudEnabled.load(st
 void StructureUiState::setWriteHudEnabled(bool enabled) { mWriteHudEnabled.store(enabled, std::memory_order_release); }
 int StructureUiState::writeHudPosition() const { return mWriteHudPosition.load(std::memory_order_acquire); }
 void StructureUiState::setWriteHudPosition(int position) { mWriteHudPosition.store(position, std::memory_order_release); }
+bool StructureUiState::captureHudEnabled() const { return mCaptureHudEnabled.load(std::memory_order_acquire); }
+void StructureUiState::setCaptureHudEnabled(bool enabled) { mCaptureHudEnabled.store(enabled, std::memory_order_release); }
+int StructureUiState::captureHudPosition() const { return mCaptureHudPosition.load(std::memory_order_acquire); }
+void StructureUiState::setCaptureHudPosition(int position) { mCaptureHudPosition.store(position, std::memory_order_release); }
 
 bool StructureUiState::materialHudEnabled() const {
     return mMaterialHudEnabled.load(std::memory_order_acquire);

@@ -50,7 +50,7 @@ const context = {
       ItemIcon: props => React.createElement('native-item-icon', props),
     },
     engine: {
-      on(name, fn) { assert(['lholo:menu-entry', 'lholo:menu-labels', 'lholo:projection', 'lholo:materials', 'lholo:capture', 'lholo:capture-blocks', 'lholo:transform', 'lholo:render', 'lholo:settings', 'lholo:tasks', 'lholo:preview', 'lholo:preview-custom-draft', 'lholo:write', 'lholo:map-art'].includes(name)); listeners.add({ name, fn }); },
+      on(name, fn) { assert(['lholo:menu-entry', 'lholo:menu-labels', 'lholo:projection', 'lholo:materials', 'lholo:capture', 'lholo:world-selection', 'lholo:capture-blocks', 'lholo:transform', 'lholo:render', 'lholo:settings', 'lholo:tasks', 'lholo:preview', 'lholo:preview-custom-draft', 'lholo:write', 'lholo:map-art'].includes(name)); listeners.add({ name, fn }); },
       off(name, fn) { for (const item of listeners) if (item.name === name && item.fn === fn) listeners.delete(item); },
       trigger(...args) { events.push(args); },
     },
@@ -94,7 +94,7 @@ const click = label => renderer.act(() => {
   button.props.onClick();
 });
 mount();
-assert.equal(listeners.size, 11);
+assert.equal(listeners.size, 12);
 assert(events.some(args => args[0] === 'query:subscribe/lholo.menu.ready'));
 receive('{"menu.close":false}');
 assert(errors.length > 0);
@@ -120,6 +120,10 @@ const writeAction = () => tree.root.findAllByType('button').find(node => nodeTex
 assert(writeAction().props.disabled, 'Writing waits for the native capability snapshot');
 const emitWrite = changes => receive(JSON.stringify({ack:0,worldRevision:4,busy:false,localAvailable:true,commandAvailable:true,mode:'local',targetName:'',skipAir:false,skipPlaced:false,progress:{active:false,canResume:false,done:0,total:0,failedSkipped:0,state:''},dimension:0,result:'',...changes}), 'lholo:write');
 emitWrite({localAvailable:false});
+assert.equal(nodeText(tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-select-trigger'))),
+  labels['writeWorld.commandMode'], 'Remote worlds default to command mode');
+renderer.act(() => tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-select-trigger')).props.onClick());
+renderer.act(() => tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-select-option') && nodeText(node) === labels['writeWorld.localMode']).props.onClick());
 assert(writeAction().props.disabled, 'Remote worlds cannot use local writing');
 assert(nodeText(tree.root).includes(labels['writeWorld.noLocalWorld']));
 assert(!nodeText(tree.root).includes(labels['writeWorld.loadTask']), 'Only the current blocking condition is displayed');
@@ -500,16 +504,23 @@ click(labels['tasks.nav']);
 // commit player coordinates, world resets and export outcomes.
 click(labels['page.createStructure']);
 const captureState = (changes = {}) => receive(JSON.stringify({
-  draft: {first: null, second: null, includeEntities: false}, revision: 0, ack: 0,
-  worldAvailable: true, busy: false, status: labels['captureStatus.needTwoPoints'], customStatus: '', maxCustomCells: 2147483647, maxRequestBytes: 262144, error: '', ...changes,
+  revision: 0, ack: 0,
+  worldAvailable: true, singleplayerAvailable: false, busy: false, status: labels['captureStatus.needTwoPoints'], error: '',
+  capture: {active:false,ready:false,selectionLoaded:false,done:0,total:0,phase:''}, ...changes,
+  draft: {mode: 'client', first: null, second: null, includeEntities: false, ...(changes.draft || {})},
+}), 'lholo:world-selection');
+const customCaptureState = (changes = {}) => receive(JSON.stringify({
+  ack: 0, worldAvailable: true, busy: false, customStatus: '', maxCustomCells: 2147483647, maxRequestBytes: 262144, error: '', ...changes,
 }), 'lholo:capture');
-assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true);
+const lastCustomCapture = () => JSON.parse(events.filter(e => e[0] === 'facet:request' && e[1] === 'lholo.capture.intent').at(-1)[3].request);
+customCaptureState();
+assert.equal(buttonByLabel(labels['capture.start']).props.disabled, true);
 captureState({worldAvailable: false});
 assert.equal(buttonByLabel(labels['button.clearSelection']).props.disabled, true);
 captureState();
 const playerButtons = () => tree.root.findAllByType('button').filter(n => nodeText(n) === labels['button.usePlayerPosition']);
 renderer.act(() => playerButtons()[0].props.onClick());
-const captureEvents = () => events.filter(e => e[0] === 'facet:request' && e[1] === 'lholo.capture.intent');
+const captureEvents = () => events.filter(e => e[0] === 'facet:request' && e[1] === 'lholo.world-selection.intent');
 const lastCapture = () => JSON.parse(captureEvents().at(-1)[3].request);
 assert.equal(lastCapture().action, 'first');
 assert.equal(lastCapture().draft.first, null);
@@ -544,7 +555,7 @@ assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, t
 click(labels['capture.tabWorld']);
 assert.equal(inputs()[1].props.value, '2 64', 'Tab navigation preserves the world selection draft');
 assert.equal(captureEvents().length, beforePartial, 'Tab navigation does not send capture intents');
-assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true);
+assert.equal(buttonByLabel(labels['capture.start']).props.disabled, true);
 editCoordinate(1, ' 2.9  64.75 -10.99 ');
 assert.equal(lastCapture().action, 'apply', 'Valid coordinates synchronize automatically');
 assert.equal(lastCapture().id, 2);
@@ -569,23 +580,36 @@ captureState({revision: 3, ack: 3, draft: completeDraft});
 assert.equal(captureEvents().length, afterSync, 'Unchanged snapshot does not loop');
 assert(JSON.stringify(tree.toJSON()).includes('15 × 2 × 5'), 'Inclusive selection dimensions');
 assert(JSON.stringify(tree.toJSON()).includes('150'), 'Selection volume');
-click(labels['button.exportMcstructure']);
-assert.equal(lastCapture().action, 'export');
+captureState({revision: 3, ack: 3, draft: completeDraft,
+  capture: {active:false,ready:false,selectionLoaded:true,done:0,total:0,phase:''}});
+assert.equal(buttonByLabel(labels['capture.save']).props.disabled, false, 'Loaded selection can be saved immediately');
+captureState({revision: 3, ack: 3, draft: completeDraft});
+click(labels['capture.start']);
+assert.equal(lastCapture().action, 'start');
+assert.equal(lastCapture().mode, 'client');
 assert.equal(lastCapture().revision, 3);
-assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true);
-captureState({revision: 3, ack: 3, draft: completeDraft, busy: true});
-assert.equal(buttonByLabel(labels['button.clearSelection']).props.disabled, true);
+assert.equal(buttonByLabel(labels['capture.start']).props.disabled, true);
+captureState({revision: 3, ack: 4, draft: completeDraft, busy: true,
+  capture: {active:true,ready:false,selectionLoaded:false,done:1,total:2,phase:labels['captureStatus.waitingChunks']}});
+assert(JSON.stringify(tree.toJSON()).includes('已采集 1 / 2 区块'));
+assert.equal(buttonByLabel(labels['capture.save']), undefined, 'Active capture offers cancellation instead of save');
+click(labels['capture.cancel']);
+assert.deepEqual(lastCapture(), {action:'cancel'});
 captureState({revision: 3, ack: 4, draft: completeDraft}); // Cancel retains selection.
-assert.equal(inputs()[1].props.value, '2 64 12');
-assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, false);
-click(labels['button.exportMcstructure']);
+assert.equal(inputs()[0].props.value, '-12 63 8');
+assert.equal(buttonByLabel(labels['capture.start']).props.disabled, false);
+captureState({revision: 3, ack: 4, draft: completeDraft,
+  capture: {active:false,ready:true,selectionLoaded:false,done:2,total:2,phase:labels['captureStatus.readyToSave']}});
+assert.equal(buttonByLabel(labels['capture.start']), undefined);
+click(labels['capture.save']);
+assert.equal(lastCapture().action, 'save', 'Completed buffer saves even if source chunks are no longer loaded');
 captureState({revision: 3, ack: 5, draft: completeDraft, status: labels['captureStatus.exported']});
 assert(JSON.stringify(tree.toJSON()).includes(labels['captureStatus.exported']));
-receive('{"draft":{"first":{"x":1.5}},"ack":6}', 'lholo:capture');
+receive('{"draft":{"first":{"x":1.5}},"ack":6}', 'lholo:world-selection');
 assert.equal(inputs()[0].props.value, '-12 63 8', 'Invalid capture snapshot ignored');
 const beforeInvalid = captureEvents().length;
 editCoordinate(0, '2147483648 63 -13');
-assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true, 'Int32 overflow blocked');
+assert.equal(buttonByLabel(labels['capture.start']).props.disabled, true, 'Int32 overflow blocked');
 editCoordinate(0, '-');
 assert.equal(captureEvents().length, beforeInvalid, 'Invalid text retains last native point');
 assert.equal(playerButtons()[0].props.disabled, false, 'Player position can replace invalid text like the old menu');
@@ -863,15 +887,16 @@ click(labels['mapArt.export']);
 assert.equal(mapArtIntent(), 'export');
 click(labels['capture.tabCustom']);
 assert.equal([...listeners].filter(listener => listener.name === 'lholo:map-art').length, 1);
-captureState({revision: 9, ack: 8, worldAvailable: false});
+customCaptureState({worldAvailable: false});
+captureState({revision: 9, ack: 8, worldAvailable: true, busy: true});
 editCoordinate(0, '32');
 editCoordinate(1, '16');
 editCoordinate(2, '24');
 assert(JSON.stringify(tree.toJSON()).includes('尺寸：32 × 16 × 24'));
 assert(JSON.stringify(tree.toJSON()).includes('方块总数：12288'));
 click(labels['button.exportMcstructure']);
-assert.deepEqual(lastCapture(), {action: 'exportCustom', size: {x: 32, y: 16, z: 24}, layers: [], revision: 9, id: 9});
-captureState({revision: 9, ack: 9, worldAvailable: false, customStatus: labels['captureStatus.exported']});
+assert.deepEqual(lastCustomCapture(), {action: 'exportCustom', size: {x: 32, y: 16, z: 24}, layers: [], id: 1});
+customCaptureState({ack: 1, worldAvailable: false, customStatus: labels['captureStatus.exported']});
 assert(JSON.stringify(tree.toJSON()).includes(labels['captureStatus.exported']));
 editCoordinate(1, '24');
 receive(JSON.stringify([
@@ -942,10 +967,10 @@ editCoordinate(1, '19');
 assert.equal(buttonByLabel(labels['button.exportMcstructure']).props.disabled, true, 'Shrinking across a filled range blocks export');
 editCoordinate(1, '24');
 click(labels['button.exportMcstructure']);
-assert.deepEqual(lastCapture(), {action: 'exportCustom', size: {x: 32, y: 24, z: 24},
+assert.deepEqual(lastCustomCapture(), {action: 'exportCustom', size: {x: 32, y: 24, z: 24},
   layers: [{y: 0, endY: 19, block: 'minecraft:mossy_stone_bricks'}, {y: 20, endY: 20, block: 'minecraft:stone_bricks'}],
-  revision: 9, id: 10});
-captureState({revision: 9, ack: 10, worldAvailable: false});
+  id: 2});
+customCaptureState({ack: 2, worldAvailable: false});
 click(labels['capture.removeLayer']);
 assert.equal(layerRows().length, 1);
 click(labels['tasks.nav']);
@@ -1283,6 +1308,12 @@ assert.equal(settingsState.values.writeHudEnabled,true);
 renderer.act(()=>pageChecks()[0].props.onClick());settleSettings();
 assert.equal(settingsState.values.writeHudEnabled,false);
 assert.equal(settingsState.values.materialHudEnabled,true,'Write HUD toggle does not affect other HUD panels');
+click(labels['hud.tabCapture']);
+assert.equal(pageChecks().length,1,'Capture HUD has its own independent settings tab');
+assert.equal(settingsState.values.captureHudEnabled,true);
+renderer.act(()=>pageChecks()[0].props.onClick());settleSettings();
+assert.equal(settingsState.values.captureHudEnabled,false);
+assert.equal(settingsState.values.writeHudEnabled,false,'Capture HUD toggle stays independent from Write HUD');
 click(labels['hud.tabProjection']);
 assert.equal(pageChecks().length,9);
 
@@ -1494,7 +1525,7 @@ renderer.act(() => tree.unmount());
 assert.equal(listeners.size, 0);
 assert([...inputMocks.values()].every(input => input.listeners.size === 0), 'DOM input subscriptions clean up');
 mount();
-assert.equal(listeners.size, 11);
+assert.equal(listeners.size, 12);
 receive(JSON.stringify(labels));
 emitTasks();projectionState({hasProjection:true});
 assert.equal(tree.root.findByProps({'data-narrate':labels['tasks.path']}).props.value, selectedTaskPath,

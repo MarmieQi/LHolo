@@ -40,6 +40,18 @@ int runNativeHudTests() {
     check(makeWriteHud(write, 4, 2100).lines.empty(), "world reset or no accepted operation hides write feedback");
     write.operation = 1; write.active = true; write.progressKnown = false;
     check(makeWriteHud(write, 4, 2100).lines.size() == 2, "atomic local placement does not invent per-block progress");
+    WriteHudData capture{9, 0, 3, 8, true, true, "", i18n::TextKey::CaptureStatusCollecting};
+    auto capturePanel = makeCaptureHud(capture, settings::kTopCenterHudPosition, 1000);
+    check(capturePanel.position == settings::kTopCenterHudPosition && capturePanel.lines.size() == 3
+        && capturePanel.lines[0].text == "World capture"
+        && capturePanel.lines[1].text == "Collected 3 / 8 chunks (37%)",
+        "capture HUD formats title, chunk progress and percentage");
+    capture.fileName = "base.mcstructure"; capture.active = false; capture.finishedAt = 2000;
+    capture.phase = i18n::TextKey::CaptureStatusExported;
+    auto captureDone = makeCaptureHud(capture, settings::kTopCenterHudPosition, 3000);
+    check(captureDone.lines.size() == 3 && captureDone.lines[0].text == "World capture: base.mcstructure"
+        && makeCaptureHud(capture, settings::kTopCenterHudPosition, 4500).lines.empty(),
+        "capture HUD displays output filename and expires after 2.5s");
     auto const centered = placeHudPanel(1000, 600, 250, 18, 3, 4);
     auto const resizedCenter = placeHudPanel(1400, 800, 250, 18, 3, 4);
     check(centered.y == kHudMargin && centered.x == (1000 - centered.width) / 2
@@ -373,22 +385,22 @@ int runNativeHudTests() {
     };
     auto const beforeSliderPositions = effectiveHudPlacements();
     dragOpacity(0.5f, 0.53f);
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60}
-        && uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{60, 60, 60}, "slider changes only selected draft at one-percent precision");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60, 60}
+        && uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{60, 60, 60, 60}, "slider changes only selected draft at one-percent precision");
     check(effectiveHudPlacements() == beforeSliderPositions, "slider drag leaves HUD positions unchanged");
     moveHudEditorPointer(0.5f, 0.13f); pressHudEditorPointer(true); pressHudEditorPointer(false);
     check(hudEditorSnapshot().selected == 0 && (hudEditorSnapshot().slider != HudEditorSlider::None), "popup percentage preserves selection");
     clickButton(4); publishButtons();
     check(!(hudEditorSnapshot().slider != HudEditorSlider::None) && hudEditorSnapshot().sliderTrack.width == 0, "opacity button toggles slider closed");
     clickButton(2); processHudLayoutEditor(false, true, true);
-    check(uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60}, "done persists selected opacity");
+    check(uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60, 60}, "done persists selected opacity");
     beginEditor();
     moveHudEditorPointer(0.71f, 0.61f); pressHudEditorPointer(true); pressHudEditorPointer(false);
     publishButtons(); clickButton(4); publishButtons();
     dragOpacity(0.5f, -0.1f);
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 0, 60}, "slider drag stops at zero outside track");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 0, 60, 60}, "slider drag stops at zero outside track");
     dragOpacity(0.5f, 1.1f);
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 100, 60}, "slider drag stops at one hundred outside track");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 100, 60, 60}, "slider drag stops at one hundred outside track");
     moveHudEditorPointer(0.5f, 0.16f); pressHudEditorPointer(true);
     releaseHudEditorPointer();
     auto const stoppedOpacity = effectiveHudBackgroundOpacities();
@@ -396,11 +408,11 @@ int runNativeHudTests() {
     check(effectiveHudBackgroundOpacities() == stoppedOpacity && !hudEditorSnapshot().sliderDragging,
         "focus loss stops slider drag");
     clickButton(3);
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60}, "selected reset restores opacity while preserving other HUD");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60, 60}, "selected reset restores opacity while preserving other HUD");
     clickButton(0);
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{60, 60, 60}, "reset all restores both default opacities");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{60, 60, 60, 60}, "reset all restores both default opacities");
     clickButton(1); processHudLayoutEditor(false, true, true);
-    check(uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60}, "cancel discards opacity and reset changes");
+    check(uiState.hudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60, 60}, "cancel discards opacity and reset changes");
     beginEditor();
     moveHudEditorPointer(0.11f, 0.21f); pressHudEditorPointer(true); pressHudEditorPointer(false);
     publishButtons(); clickButton(4); publishButtons();
@@ -412,18 +424,18 @@ int runNativeHudTests() {
     publishButtons(); clickButton(5); publishButtons();
     check(hudEditorSnapshot().slider == HudEditorSlider::Scale, "scale button opens the shared slider for scale");
     dragOpacity(0.5f, 0.55f);
-    check(effectiveHudScales() == lholo::settings::HudPercentages{163, 100, 100}
-        && uiState.hudScales() == lholo::settings::HudPercentages{100, 100, 100}, "scale preview changes only selected draft");
+    check(effectiveHudScales() == lholo::settings::HudPercentages{163, 100, 100, 100}
+        && uiState.hudScales() == lholo::settings::HudPercentages{100, 100, 100, 100}, "scale preview changes only selected draft");
     clickButton(4); publishButtons();
     check(hudEditorSnapshot().slider == HudEditorSlider::Opacity, "opacity button switches the shared popup from scale");
-    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60}, "scale leaves opacity unchanged");
+    check(effectiveHudBackgroundOpacities() == lholo::settings::HudPercentages{65, 60, 60, 60}, "scale leaves opacity unchanged");
     clickButton(5); publishButtons();
     dragOpacity(0.5f, -1);
     check(effectiveHudScales()[0] == 50, "scale slider clamps at fifty percent");
     dragOpacity(0.5f, 2);
     check(effectiveHudScales()[0] == 200, "scale slider clamps at two hundred percent");
     clickButton(2); processHudLayoutEditor(false, true, true);
-    check(uiState.hudScales() == lholo::settings::HudPercentages{200, 100, 100}, "done saves independent scale");
+    check(uiState.hudScales() == lholo::settings::HudPercentages{200, 100, 100, 100}, "done saves independent scale");
     beginEditor();
     moveHudEditorPointer(0.11f, 0.21f); pressHudEditorPointer(true); pressHudEditorPointer(false);
     publishButtons(); clickButton(3);
@@ -432,7 +444,7 @@ int runNativeHudTests() {
     clickButton(1); processHudLayoutEditor(false, true, true);
     check(uiState.hudScales()[0] == 200, "cancel discards scale reset");
     beginEditor(); clickButton(0);
-    check(effectiveHudScales() == lholo::settings::HudPercentages{100, 100, 100}, "reset all restores both default scales");
+    check(effectiveHudScales() == lholo::settings::HudPercentages{100, 100, 100, 100}, "reset all restores both default scales");
     cancelHudLayoutEditor(); processHudLayoutEditor(false, true, true);
     beginEditor();
     auto const precedingPanels = effectiveHudPlacements();

@@ -1,4 +1,4 @@
-import type { CaptureDraft } from '../platform/bridge';
+import type { CaptureDraft } from '../platform/worldSelectionBridge';
 
 // Cohtml's JavaScript runtime must not be assumed to support BigInt. Each
 // int32-coordinate span is exact as a Number; decimal multiplication keeps

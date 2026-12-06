@@ -6,6 +6,7 @@
 
 #include "oreui/MenuBindings.h"
 #include "oreui/CaptureBindings.h"
+#include "oreui/WorldSelectionBindings.h"
 #include "oreui/CaptureProtocol.h"
 #include "oreui/TransformBindings.h"
 #include "oreui/RenderSettingsBindings.h"
@@ -49,6 +50,9 @@ bool receiveCaptureIntent(std::string_view request) {
     if (!active.load() || !isMenuOnTop()) return false;
     return queueCaptureIntent(request);
 }
+bool receiveWorldSelectionIntent(std::string_view request) {
+    return active.load() && isMenuOnTop() && queueWorldSelectionIntent(request);
+}
 bool receiveTransformIntent(std::string_view request) {
     return active.load() && isMenuOnTop() && queueTransformIntent(request);
 }
@@ -71,7 +75,7 @@ LL_TYPE_INSTANCE_HOOK(MenuIntentActivation, ll::memory::HookPriority::Normal,
     OreUI::FacetRegistry, &OreUI::FacetRegistry::$activateFacet,
     std::optional<OreUI::IFacetRegistry::Error>, OreUI::FacetBinder& binder,
     std::string const& name, std::string const& id, FacetPayload const& payload) {
-    if (name == "lholo.capture.intent" || name == "lholo.transform.intent" || name == "lholo.render.intent" || name == "lholo.settings.intent" || name == "lholo.tasks.intent" || name == "lholo.preview.intent" || name == "lholo.write.intent" || name == "lholo.map-art.intent") {
+    if (name == "lholo.world-selection.intent" || name == "lholo.capture.intent" || name == "lholo.transform.intent" || name == "lholo.render.intent" || name == "lholo.settings.intent" || name == "lholo.tasks.intent" || name == "lholo.preview.intent" || name == "lholo.write.intent" || name == "lholo.map-art.intent") {
         if (!active.load() || !isMenuOnTop()) return OreUI::IFacetRegistry::Error::ActivateNotFound;
         bool known{};
         for (auto const& prototype : mFacetPrototypes.get()) if (prototype.name.get() == name) known = true;
@@ -82,6 +86,8 @@ LL_TYPE_INSTANCE_HOOK(MenuIntentActivation, ll::memory::HookPriority::Normal,
                 $registerFacet(name, [] { return std::make_unique<IntentFacet>(receiveStructureWriteIntent, "lholo.write.intent"); });
             else if (name == "lholo.preview.intent")
                 $registerFacet(name, [] { return std::make_unique<IntentFacet>(receivePreviewIntent, "lholo.preview.intent", kCaptureIntentMaxBytes); });
+            else if (name == "lholo.world-selection.intent")
+                $registerFacet(name, [] { return std::make_unique<IntentFacet>(receiveWorldSelectionIntent, "lholo.world-selection.intent", kWorldSelectionIntentMaxBytes); });
             else if (name == "lholo.capture.intent")
                 $registerFacet(name, [] { return std::make_unique<IntentFacet>(receiveCaptureIntent, "lholo.capture.intent", kCaptureIntentMaxBytes); });
             else if (name == "lholo.transform.intent")
@@ -168,6 +174,7 @@ LL_TYPE_INSTANCE_HOOK(MenuViewUpdate, ll::memory::HookPriority::Normal,
         if (auto update = takeMapArtUpdate(ready || languageChanged)) $triggerEvent("lholo:map-art", *update);
         if (auto update = takePreviewUpdate(ready)) $triggerEvent("lholo:preview", *update);
         if (auto update = takeStructureWriteUpdate(ready)) $triggerEvent("lholo:write", *update);
+        if (auto update = takeWorldSelectionUpdate(ready)) $triggerEvent("lholo:world-selection", *update);
         if (auto update = takeCaptureUpdate(ready)) {
             $triggerEvent("lholo:capture", *update);
         }
@@ -227,6 +234,7 @@ void resetMenuBridge() {
     customBlocksRequested = customBlocksPending = false;
     resetMenuBindings();
     resetCaptureBindings();
+    resetWorldSelectionBindings();
     resetMapArtBindings();
     resetTransformBindings();
     resetRenderSettingsBindings();
@@ -246,6 +254,7 @@ void uninstallMenuBridge() {
     viewInstalled = false;
     shutdownTaskBindings();
     shutdownCaptureBindings();
+    shutdownWorldSelectionBindings();
     shutdownMapArtBindings();
 }
 }

@@ -177,6 +177,10 @@ public:
     void setWriteHudEnabled(bool enabled);
     [[nodiscard]] int writeHudPosition() const;
     void setWriteHudPosition(int position);
+    [[nodiscard]] bool captureHudEnabled() const;
+    void setCaptureHudEnabled(bool enabled);
+    [[nodiscard]] int captureHudPosition() const;
+    void setCaptureHudPosition(int position);
     [[nodiscard]] bool materialHudEnabled() const;
     void setMaterialHudEnabled(bool enabled);
     [[nodiscard]] bool materialHudStackConversion() const;
@@ -280,6 +284,8 @@ private:
     std::atomic_bool mMaterialHudEnabled{false};
     std::atomic_bool mWriteHudEnabled{true};
     std::atomic_int mWriteHudPosition{settings::kTopCenterHudPosition};
+    std::atomic_bool mCaptureHudEnabled{true};
+    std::atomic_int mCaptureHudPosition{settings::kTopCenterHudPosition};
     std::atomic_bool mMaterialHudStackConversion{false};
     std::atomic_int mMaterialHudMaxItems{settings::kDefaultMaterialHudItems};
     std::atomic_int  mMaterialHudPosition{3};

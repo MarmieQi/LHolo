@@ -1,4 +1,5 @@
-import type { CaptureDraft, CustomCaptureDraft } from './bridge';
+import type {CustomCaptureDraft} from './bridge';
+import type { CaptureDraft } from './worldSelectionBridge';
 export interface PreviewStatus {ack: number; accepted: boolean; error: string}
 export type PreviewIntent =
   | {id: number; source?: 'task'; revision: number; taskId: string; fileId: string}

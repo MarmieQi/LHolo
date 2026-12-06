@@ -14,10 +14,11 @@ import {SelectedFileContext} from '../components/SelectedFileContext';
 export function WriteWorldPage({labels, tasks, writer}: {
   labels: MenuLabels; tasks: TaskControls; writer: StructureWriteControls;
 }) {
-  const [mode, setMode] = useState(0);
+  const [mode, setMode] = useState<number | null>(null);
   const progress = writer.state?.progress;
   const activeJob = !!progress?.active;
-  const activeMode = activeJob ? (writer.state!.mode === 'commands' ? 1 : 0) : mode;
+  const defaultMode = writer.state && !writer.state.localAvailable && writer.state.commandAvailable ? 1 : 0;
+  const activeMode = activeJob ? (writer.state!.mode === 'commands' ? 1 : 0) : (mode ?? defaultMode);
   const commandMode = activeMode === 1;
   const available = commandMode ? writer.state?.commandAvailable : writer.state?.localAvailable;
   const [airChoices, setAirChoices] = useState({local: false, commands: true});
@@ -28,6 +29,9 @@ export function WriteWorldPage({labels, tasks, writer}: {
   const displayedSkipPlaced = activeJob && commandMode ? writer.state!.skipPlaced : skipPlaced;
   // Adopt a running task into this page's draft so its mode/options survive
   // completion or cancellation after navigating back to the page.
+  useEffect(() => {
+    if (!activeJob) setMode(null);
+  }, [writer.state?.worldRevision]);
   useEffect(() => {
     if (!activeJob) return;
     const runningMode = writer.state!.mode === 'commands' ? 'commands' : 'local';

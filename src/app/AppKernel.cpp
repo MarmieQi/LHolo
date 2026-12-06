@@ -8,6 +8,7 @@
 #include "app/StructurePreviewActions.h"
 #include "app/StructureWriteActions.h"
 #include "structure/write/local/LocalWorldWriter.h"
+#include "structure/capture/CaptureActions.h"
 #include "ui/preview/StructurePreviewScene.h"
 
 #include "i18n/LanguageStore.h"
@@ -135,6 +136,7 @@ bool AppKernel::enable() {
     if (!ui::hud::installHudEditorScene()) logger.error("Failed to install the native HUD editor scene");
     if (!ui::preview::installStructurePreviewScene()) logger.error("Failed to install the native structure preview scene");
     if (!structure::write::installLocalWorldWriter()) logger.error("Failed to install the local world writer");
+    if (!structure::capture::installLocalCaptureSession()) logger.error("Failed to install the local capture session");
     if (!structure::write::command::installCommandWorldWriter()) logger.error("Failed to install the command world writer");
 
     if (!place::installHook()) {
@@ -168,6 +170,7 @@ bool AppKernel::disable() {
 
     resetStructureWriteActions();
     structure::write::uninstallLocalWorldWriter();
+    structure::capture::uninstallLocalCaptureSession();
     structure::write::command::uninstallCommandWorldWriter();
 
     structure::detail::shutdownStructureFileLoader();

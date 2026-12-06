@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
-import type {CaptureDraft, CustomCaptureDraft} from '../platform/bridge';
+import type {CustomCaptureDraft} from '../platform/bridge';
+import type { CaptureDraft } from '../platform/worldSelectionBridge';
 import {previewBridge, type PreviewIntent} from '../platform/previewBridge';
 
 export function useStructurePreview() {
@@ -20,7 +21,7 @@ export function useStructurePreview() {
     previewBridge.send(make(id));
   };
   return {
-    canRequest: ready && !waiting, error,
+    canRequest: ready && !waiting, error, clearError: () => setError(''),
     subscribeCustomDraft: previewBridge.subscribeCustomDraft,
     open(taskId: string, fileId: string, revision: number) {
       sendIntent(id => ({id, revision, taskId, fileId}));

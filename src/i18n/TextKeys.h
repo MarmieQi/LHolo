@@ -78,6 +78,8 @@
     LHOLO_TEXT_KEY("page.createStructure", PageCreateStructure, "")                                      \
     LHOLO_TEXT_KEY("hud.tabWrite", HudTabWrite, "") \
     LHOLO_TEXT_KEY("checkbox.writeHudEnabled", WriteHudEnabled, "") \
+    LHOLO_TEXT_KEY("hud.tabCapture", HudTabCapture, "") \
+    LHOLO_TEXT_KEY("checkbox.captureHudEnabled", CaptureHudEnabled, "") \
     LHOLO_TEXT_KEY("hud.writeFile", HudWriteFile, "") \
     LHOLO_TEXT_KEY("hud.writeProgress", HudWriteProgress, "") \
     LHOLO_TEXT_KEY("page.writeWorld", PageWriteWorld, "") \
@@ -220,7 +222,9 @@
     LHOLO_TEXT_KEY("capture.invalidCustomDimensions", CaptureInvalidCustomDimensions, "")                  \
     LHOLO_TEXT_KEY("label.captureMode", LabelCaptureMode, "")                                            \
     LHOLO_TEXT_KEY("combo.captureModeClient", ComboCaptureModeClient, "")                                \
+    LHOLO_TEXT_KEY("combo.captureModeSingleplayer", ComboCaptureModeSingleplayer, "")                    \
     LHOLO_TEXT_KEY("hint.captureClientOnly", HintCaptureClientOnly, "")                                  \
+    LHOLO_TEXT_KEY("hint.captureSingleplayer", HintCaptureSingleplayer, "")                              \
     LHOLO_TEXT_KEY("section.captureSelection", SectionCaptureSelection, "")                              \
     LHOLO_TEXT_KEY("label.capturePoint1", LabelCapturePoint1, "")                                        \
     LHOLO_TEXT_KEY("label.capturePoint2", LabelCapturePoint2, "")                                        \
@@ -458,6 +462,18 @@
     LHOLO_TEXT_KEY("captureStatus.heightLimit", CaptureStatusHeightLimit, "") \
     LHOLO_TEXT_KEY("captureStatus.templateFailed", CaptureStatusTemplateFailed, "")                      \
     LHOLO_TEXT_KEY("captureStatus.writeFailed", CaptureStatusWriteFailed, "")                            \
+    LHOLO_TEXT_KEY("captureStatus.collecting", CaptureStatusCollecting, "")                           \
+    LHOLO_TEXT_KEY("captureStatus.waitingChunks", CaptureStatusWaitingChunks, "")                     \
+    LHOLO_TEXT_KEY("captureStatus.loadingChunks", CaptureStatusLoadingChunks, "")                     \
+    LHOLO_TEXT_KEY("captureStatus.cancelled", CaptureStatusCancelled, "")                             \
+    LHOLO_TEXT_KEY("capture.start", CaptureStart, "")                                                 \
+    LHOLO_TEXT_KEY("capture.save", CaptureSave, "")                                                   \
+    LHOLO_TEXT_KEY("captureStatus.readyToSave", CaptureStatusReadyToSave, "")                         \
+    LHOLO_TEXT_KEY("hud.captureTitle", HudCaptureTitle, "")                                           \
+    LHOLO_TEXT_KEY("capture.cancel", CaptureCancel, "")                                               \
+    LHOLO_TEXT_KEY("capture.progress", CaptureProgress, "")                                           \
+    LHOLO_TEXT_KEY("hud.captureFile", HudCaptureFile, "")                                             \
+    LHOLO_TEXT_KEY("hud.captureProgress", HudCaptureProgress, "")                                     \
     LHOLO_TEXT_KEY("captureStatus.exporting", CaptureStatusExporting, "")                                  \
     LHOLO_TEXT_KEY("captureStatus.exported", CaptureStatusExported, "")                                  \
     LHOLO_TEXT_KEY("captureStatus.point1Recorded", CaptureStatusPoint1Recorded, "")                      \

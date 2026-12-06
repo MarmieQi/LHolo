@@ -2,6 +2,7 @@
 #include "input/MaterialHudPageRequest.h"
 #include "ui/hud/editor/HudEditor.h"
 #include "structure/StructureLoader.h"
+#include "structure/capture/CaptureActions.h"
 #include "structure/StructureSession.h"
 #include "structure/StructureUiState.h"
 #include "structure/StructurePaths.h"
@@ -46,13 +47,19 @@ HudContent readHudContent() {
     if (editing) settings.enabled = true;
     auto const materialEnabled = editing || state.materialHudEnabled();
     if (!materialEnabled) { paging = {}; cachedMaterialKey.reset(); }
+    auto const now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (editing || state.captureHudEnabled()) {
+        auto const capture = structure::capture::captureProgress();
+        result.capture = makeCaptureHud({capture.operation, capture.finishedAt, capture.done, capture.total,
+            capture.active, capture.total > 0, capture.fileName, capture.phase}, state.captureHudPosition(), now);
+        if (editing && result.capture.lines.empty()) result.capture = makeHudEditorContent(settings.position, state.materialHudPosition()).capture;
+    }
     if (editing || state.writeHudEnabled()) {
         auto const write = app::structureWriteStatus();
         auto const progressKnown = write.progress.total > 0;
         auto const phase = (write.result != structure::write::WriteResult::None && write.result != structure::write::WriteResult::Complete)
             ? structure::write::writeResultText(write.result)
             : structure::write::writeProgressText(write.mode, write.progress);
-        auto const now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         result.write = makeWriteHud({write.operation, write.finishedAt, write.progress.done, write.progress.total,
             write.busy, progressKnown, write.targetName, phase, write.progress.failedSkipped}, state.writeHudPosition(), now);
         if (editing && result.write.lines.empty()) result.write = makeHudEditorContent(settings.position, state.materialHudPosition()).write;

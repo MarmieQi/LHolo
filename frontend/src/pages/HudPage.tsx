@@ -12,7 +12,7 @@ import {
 
 import { LHoloTabs } from '../components/LHoloTabs';
 
-type HudTab = 'projection' | 'materials' | 'write';
+type HudTab = 'projection' | 'materials' | 'write' | 'capture';
 
 export function HudPage({ labels, hud, worldAvailable }: { labels: MenuLabels; hud: HudSettingsControls; worldAvailable: boolean }) {
   const [tab, setTab] = useState<HudTab>('projection');
@@ -40,6 +40,7 @@ export function HudPage({ labels, hud, worldAvailable }: { labels: MenuLabels; h
       <LHoloTabs<HudTab> selected={tab} onSelect={setTab} tabs={[
         { id: 'projection', label: labels['hud.tabProjection'] },
         { id: 'materials', label: labels['hud.tabMaterials'] },
+        { id: 'capture', label: labels['hud.tabCapture'] },
         { id: 'write', label: labels['hud.tabWrite'] },
       ]} />
       <LHoloButton label={labels['hud.layout.edit']} onClick={hud.editLayout} disabled={!hud.ready || !worldAvailable} />
@@ -84,10 +85,15 @@ export function HudPage({ labels, hud, worldAvailable }: { labels: MenuLabels; h
           </div>
         </LHoloSettingRow>
       </LHoloSectionGroup>
-    </div> : <div className="lholo-tab-content">
+    </div> : tab === 'write' ? <div className="lholo-tab-content">
       <LHoloSectionGroup>
         <LHoloCheckbox row disabled={!hud.ready} label={labels['checkbox.writeHudEnabled']}
           value={hud.writeHudEnabled} onChange={hud.setWriteHudEnabled} />
+      </LHoloSectionGroup>
+    </div> : <div className="lholo-tab-content">
+      <LHoloSectionGroup>
+        <LHoloCheckbox row disabled={!hud.ready} label={labels['checkbox.captureHudEnabled']}
+          value={hud.captureHudEnabled} onChange={hud.setCaptureHudEnabled} />
       </LHoloSectionGroup>
     </div>}
   </>;

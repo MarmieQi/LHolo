@@ -33,23 +33,13 @@ export interface MaterialsBridge {
   requestMaterials(scope?: MaterialScope): void;
   closeMaterials(): void;
 }
-export interface CapturePoint { x: number; y: number; z: number }
 export interface CustomBlock { id: string; name: string }
 export interface CustomLayerFill { y: number; endY: number; block: string }
-export interface CustomCaptureDraft { size: CapturePoint; layers: readonly CustomLayerFill[] }
-export interface CaptureDraft {
-  first: CapturePoint | null;
-  second: CapturePoint | null;
-  includeEntities: boolean;
-}
-export type CaptureAction = 'apply' | 'first' | 'second' | 'clear' | 'export' | 'exportCustom';
+export interface CustomCaptureDraft { size: { x: number; y: number; z: number }; layers: readonly CustomLayerFill[] }
 export interface CaptureState {
-  draft: CaptureDraft;
-  revision: number;
-  ack: number;
   worldAvailable: boolean;
+  ack: number;
   busy: boolean;
-  status: string;
   customStatus: string;
   maxCustomCells: number;
   maxRequestBytes: number;
@@ -59,7 +49,7 @@ export interface CaptureBridge {
   subscribeCapture(listener: (state: CaptureState) => void): () => void;
   subscribeCustomBlocks(listener: (blocks: readonly CustomBlock[]) => void): () => void;
   requestCustomBlocks(): void;
-  capture(action: CaptureAction, draft: CaptureDraft, revision: number, id: number, maxBytes: number, custom?: CustomCaptureDraft): boolean;
+  exportCustom(custom: CustomCaptureDraft, id: number, maxBytes: number): boolean;
 }
 export type TransformField = 'rotation' | 'mirror' | 'x' | 'y' | 'z';
 export type TransformValues = Record<TransformField, number>;
@@ -169,23 +159,14 @@ function send(name: string) {
   window.engine.trigger('query:subscribe/' + name, hash);
 }
 
-export function parseCapture(payload: string): CaptureState {
+function parseCapture(payload: string): CaptureState {
   const state = JSON.parse(payload);
-  const validPoint = (point: unknown) => point === null || (!!point && typeof point === 'object'
-    && ['x', 'y', 'z'].every(axis => {
-      const value = (point as Record<string, unknown>)[axis];
-      return typeof value === 'number' && Number.isInteger(value) && value >= -2147483648 && value <= 2147483647;
-    }));
-  if (!state || typeof state !== 'object' || !state.draft
-    || !validPoint(state.draft.first) || !validPoint(state.draft.second)
-    || typeof state.draft.includeEntities !== 'boolean'
-    || !Number.isSafeInteger(state.revision) || state.revision < 0
-    || !Number.isSafeInteger(state.ack) || state.ack < 0
+  if (!state || !Number.isSafeInteger(state.ack) || state.ack < 0
     || typeof state.worldAvailable !== 'boolean' || typeof state.busy !== 'boolean'
     || !Number.isSafeInteger(state.maxCustomCells) || state.maxCustomCells <= 0
     || !Number.isSafeInteger(state.maxRequestBytes) || state.maxRequestBytes <= 0
-    || typeof state.status !== 'string' || typeof state.customStatus !== 'string'
-    || typeof state.error !== 'string') throw new Error('Invalid LHolo capture state');
+    || typeof state.customStatus !== 'string' || typeof state.error !== 'string')
+    throw new Error('Invalid LHolo custom structure state');
   return state as CaptureState;
 }
 
@@ -288,10 +269,10 @@ export const menuBridge: MenuBridge = {
     return () => window.engine.off('lholo:capture-blocks', receive);
   },
   requestCustomBlocks: () => send('lholo.capture.blocks'),
-  capture(action, draft, revision, id, maxBytes, custom) {
+  exportCustom(custom, id, maxBytes) {
     // Original typed facet activation carries one JSON string. The native
     // adapter validates it and queues an application-frame action.
-    const request = JSON.stringify(action === 'exportCustom' ? { action, ...custom, revision, id } : { action, draft, revision, id });
+    const request = JSON.stringify({ action: 'exportCustom', ...custom, id });
     if (encodeURIComponent(request).replace(/%[0-9A-F]{2}/g, 'x').length > maxBytes) return false;
     window.engine.trigger('facet:discard', 'lholo.capture.intent');
     window.engine.trigger('facet:request', 'lholo.capture.intent', 'lholo.capture.intent', {

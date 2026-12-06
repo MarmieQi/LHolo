@@ -14,6 +14,7 @@ export function useHudSettings(settings: SettingsControls, bridge: Pick<MenuBrid
     if (Number.isSafeInteger(n)) settings.change('materialHudMaxItems', Math.max(1, Math.min(50, n)));
   };
   return {writeHudEnabled: v.writeHudEnabled, setWriteHudEnabled: (v: boolean) => settings.change('writeHudEnabled', v),
+    captureHudEnabled: v.captureHudEnabled, setCaptureHudEnabled: (v: boolean) => settings.change('captureHudEnabled', v),
     ready: settings.ready, editLayout: bridge.editHudLayout, hudEnabled: v.hudEnabled,
     hudShowFileName: v.hudShowFileName, hudShowLayer: v.hudShowLayer,
     hudShowOverallProgress: v.hudShowOverallProgress, hudShowProgress: v.hudShowProgress,

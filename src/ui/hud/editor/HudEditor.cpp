@@ -181,6 +181,7 @@ HudContent makeHudEditorContent(int projectionPosition, int materialPosition) {
     };
     materials.available = {64, 32, 8};
     return {0, makeProjectionHud(display, example), makeMaterialHud(materials, materialPosition, state().materialHudStackConversion(), state().materialHudMaxItems()),
-        makeWriteHud({1, 0, 226270, 471212, true, true, "demo.mcstructure", TextKey::WriteWorldCommandRunning}, state().writeHudPosition(), 0)};
+        makeWriteHud({1, 0, 226270, 471212, true, true, "demo.mcstructure", TextKey::WriteWorldCommandRunning}, state().writeHudPosition(), 0),
+        makeCaptureHud({1, 0, 12, 24, true, true, "", TextKey::CaptureStatusCollecting}, state().captureHudPosition(), 0)};
 }
 }

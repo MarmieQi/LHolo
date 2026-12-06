@@ -42,7 +42,7 @@ SettingsSnapshot snapshot() {
         h.showProgress, h.showProjectedBlockName, h.showWrongState, h.showWrongType, h.showExtraBlocks,
         ui().materialHudEnabled(), ui().materialHudStackConversion(), ui().materialHudMaxItems(), ui().materialHudPosition(), ui().altWheelOffsetEnabled(),
         place::getPlacementRadius(), place::getAutoPlacementBreakCooldownSeconds(), activeMode(),
-        std::string{i18n::languagePreferenceCode()}, ui().uiScalePercent(), ui().writeHudEnabled(), place::getLocalPlacementRadius(), place::getLocalPlacementLiquidsDisabled(), place::getLocalShulkerRestock(), place::getLocalCreativeRestock(), place::getLocalCreativeRestockOverwrite(),
+        std::string{i18n::languagePreferenceCode()}, ui().uiScalePercent(), ui().writeHudEnabled(), ui().captureHudEnabled(), place::getLocalPlacementRadius(), place::getLocalPlacementLiquidsDisabled(), place::getLocalShulkerRestock(), place::getLocalCreativeRestock(), place::getLocalCreativeRestockOverwrite(),
         pauseMenuButton.locked, pauseMenuButton.enabled}, {}, 0,
         structure::detail::StructureSession::getInstance().transformEditorState().context, ack,
         ui().experimentalConsentGiven(), accepted, place::localRangeAvailable()};
@@ -59,6 +59,7 @@ bool applyField(SettingsField field, SettingsValue const& value) {
     using H = structure::detail::HudFlag;
     switch (field) {
     case F::WriteHudEnabled: ui().setWriteHudEnabled(std::get<bool>(value)); return true;
+    case F::CaptureHudEnabled: ui().setCaptureHudEnabled(std::get<bool>(value)); return true;
     case F::HudEnabled: return ui().setHudFlag(H::Enabled, std::get<bool>(value));
     case F::HudPosition: return ui().setHudPosition(std::get<int>(value));
     case F::HudFileName: return ui().setHudFlag(H::FileName, std::get<bool>(value));
