@@ -70,6 +70,9 @@ void uninstallLocalCaptureSession() { uninstallLocalCapture(); }
 CaptureProgress captureProgress() {
     return getSnapshot().draft.mode == CaptureMode::Singleplayer ? localCaptureProgress() : clientCaptureProgress();
 }
+std::shared_ptr<CaptureChunkOverlay const> captureChunkOverlay() {
+    return getSnapshot().draft.mode == CaptureMode::Singleplayer ? localCaptureChunkOverlay() : clientCaptureChunkOverlay();
+}
 std::shared_ptr<CompoundTag const> readyCaptureNbt(std::uint64_t revision) {
     return getSnapshot().draft.mode == CaptureMode::Singleplayer
         ? readyLocalCaptureNbt(revision)

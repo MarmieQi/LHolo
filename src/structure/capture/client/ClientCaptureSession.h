@@ -9,5 +9,6 @@ void processClientCapture();
 void cancelClientCapture();
 void resetClientCapture();
 CaptureProgress clientCaptureProgress();
+std::shared_ptr<CaptureChunkOverlay const> clientCaptureChunkOverlay();
 std::shared_ptr<CompoundTag const> readyClientCaptureNbt(std::uint64_t revision);
 }

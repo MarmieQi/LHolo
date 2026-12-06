@@ -400,7 +400,7 @@
   "captureStatus.noWorld": "Not in a world",
   "captureStatus.singleplayerUnsupported": "Singleplayer mode is only available in local singleplayer worlds",
   "captureStatus.needBothPoints": "Set selection points 1 and 2 first",
-  "captureStatus.regionNotLoaded": "The selection includes areas the client has not fully loaded",
+  "captureStatus.regionNotLoaded": "The selection contains unloaded chunks. Click \"Start capture\" first, then preview once finished",
   "captureStatus.sizeLimit": "Selection dimensions or volume exceed the native structure format capacity",
   "captureStatus.heightLimit": "Selection exceeds the height range of the current dimension",
   "captureStatus.templateFailed": "The vanilla StructureTemplate could not capture this selection",

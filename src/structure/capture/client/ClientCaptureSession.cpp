@@ -73,10 +73,27 @@ std::optional<Session> session;
 CaptureProgress progress;
 std::shared_ptr<CompoundTag const> readyNbt;
 std::uint64_t readyRevision{};
+std::shared_ptr<CaptureChunkOverlay const> chunkOverlay;
 bool cancelRequested{};
 std::uint64_t operation{};
 std::optional<std::uint64_t> observedRevision;
 std::chrono::steady_clock::time_point nextLoadProbe{};
+
+std::shared_ptr<CaptureChunkOverlay const> buildChunkOverlay(std::uint64_t op, CaptureChunkGrid const& grid) {
+    auto overlay = std::make_shared<CaptureChunkOverlay>();
+    overlay->operation = op;
+    overlay->done = grid.done;
+    overlay->bounds = grid.bounds;
+    overlay->firstX = grid.firstX;
+    overlay->lastX = grid.lastX;
+    overlay->firstZ = grid.firstZ;
+    overlay->lastZ = grid.lastZ;
+    overlay->captured.resize(grid.captured.size());
+    for (std::size_t i = 0; i < grid.captured.size(); ++i) {
+        overlay->captured[i] = grid.captured[i] ? 1u : 0u;
+    }
+    return overlay;
+}
 
 void publish(TextKey phase, bool active, bool ready = false) {
     auto const completed = session ? session->grid.done : 0;
@@ -94,6 +111,7 @@ void finish(TextKey phase) {
     std::lock_guard lock(progressMutex);
     readyNbt.reset();
     readyRevision = 0;
+    chunkOverlay.reset();
     progress.phase = phase;
     progress.active = false;
     progress.ready = false;
@@ -114,6 +132,7 @@ void updateSelection(Snapshot const& snapshot, BlockSource* region, std::chrono:
         std::lock_guard lock(progressMutex);
         readyNbt.reset();
         readyRevision = 0;
+        chunkOverlay.reset();
         cancelRequested = false;
         if (wasActive) {
             progress.phase = TextKey::CaptureStatusCancelled;
@@ -166,6 +185,11 @@ CaptureProgress clientCaptureProgress() {
     return progress;
 }
 
+std::shared_ptr<CaptureChunkOverlay const> clientCaptureChunkOverlay() {
+    std::lock_guard lock(progressMutex);
+    return chunkOverlay;
+}
+
 std::shared_ptr<CompoundTag const> readyClientCaptureNbt(std::uint64_t revision) {
     std::lock_guard lock(progressMutex);
     return readyRevision == revision ? readyNbt : nullptr;
@@ -183,12 +207,15 @@ void startClientCapture(Draft const& draft) {
     if (!selection) return;
     try {
         session.emplace(selection->bounds, selection->size, snapshot.revision, draft.includeEntities);
+        auto const nextOp = ++operation;
+        auto overlay = buildChunkOverlay(nextOp, session->grid);
         std::lock_guard lock(progressMutex);
         progress = {};
-        progress.operation = ++operation;
+        progress.operation = nextOp;
         progress.active = true;
         progress.total = session->grid.total();
         progress.phase = TextKey::CaptureStatusCollecting;
+        chunkOverlay = std::move(overlay);
         cancelRequested = false;
     } catch (std::exception const& error) {
         logFailure(error);
@@ -272,6 +299,11 @@ void processClientCapture() {
                 std::lock_guard lock(progressMutex);
                 readyNbt = std::move(nbt);
                 readyRevision = session->revision;
+                chunkOverlay.reset();
+            } else {
+                auto overlay = buildChunkOverlay(operation, session->grid);
+                std::lock_guard lock(progressMutex);
+                chunkOverlay = std::move(overlay);
             }
             publish(ready ? TextKey::CaptureStatusReadyToSave : TextKey::CaptureStatusCollecting, !ready, ready);
         } else {
@@ -296,6 +328,7 @@ void resetClientCapture() {
     std::lock_guard lock(progressMutex);
     readyNbt.reset();
     readyRevision = 0;
+    chunkOverlay.reset();
     progress = {};
     cancelRequested = false;
 }

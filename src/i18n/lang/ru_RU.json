@@ -400,7 +400,7 @@
   "captureStatus.noWorld": "Вы ещё не вошли в мир",
   "captureStatus.singleplayerUnsupported": "Режим одиночного мира доступен только в локальных одиночных мирах",
   "captureStatus.needBothPoints": "Сначала задайте точки выделения 1 и 2",
-  "captureStatus.regionNotLoaded": "Выделенная область содержит участки, не полностью загруженные клиентом",
+  "captureStatus.regionNotLoaded": "Выделение содержит незагруженные чанки. Сначала нажмите «Начать сбор», затем откройте предпросмотр после завершения",
   "captureStatus.sizeLimit": "Размеры или объём выделения превышают пределы формата структуры",
   "captureStatus.heightLimit": "Выделение выходит за пределы высоты текущего измерения",
   "captureStatus.templateFailed": "Ванильный StructureTemplate не смог захватить эту область",

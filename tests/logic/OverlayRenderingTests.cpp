@@ -41,6 +41,58 @@ int runOverlayRenderingTests() {
         check(edges.size() == 12 && degree.size() == 8);
         for (auto const& [point, count] : degree) check(count == 3);
         for (auto count : axisEdges) check(count == 4);
+        for (std::size_t edge = 0; edge < kBoxWireframeEdgeAxes.size(); ++edge) {
+            Point a{vertices[edge * 2].x, vertices[edge * 2].y, vertices[edge * 2].z};
+            Point b{vertices[edge * 2 + 1].x, vertices[edge * 2 + 1].y, vertices[edge * 2 + 1].z};
+            int const axis = kBoxWireframeEdgeAxes[edge];
+            check(a[axis] != b[axis]);
+            for (int other = 0; other < 3; ++other) if (other != axis) check(a[other] == b[other]);
+        }
+        auto const shell = boxShellVertices(bounds.first, bounds.second);
+        check(shell.size() == 48);
+        std::array<int, 6> faceCounts{};
+        for (std::size_t q = 0; q < shell.size(); q += 4) {
+            for (int axis = 0; axis < 3; ++axis) {
+                auto coord = [&](std::size_t i) { return axis == 0 ? shell[i].x : axis == 1 ? shell[i].y : shell[i].z; };
+                float const v0 = coord(q);
+                if (coord(q + 1) == v0 && coord(q + 2) == v0 && coord(q + 3) == v0) {
+                    if (v0 == minimum[axis]) ++faceCounts[static_cast<std::size_t>(axis * 2)];
+                    else if (v0 == maximum[axis]) ++faceCounts[static_cast<std::size_t>(axis * 2 + 1)];
+                }
+            }
+        }
+        for (int count : faceCounts) check(count == 2);
+    }
+
+    {
+        // Single captured chunk: 6 double-sided faces = 48 vertices.
+        std::array<std::uint8_t, 1> single{1};
+        auto const v1 = capturedChunksShellVertices(0, 64, 0, 15, 70, 15, 0, 0, 0, 0, single, 0.005f);
+        check(v1.size() == 48);
+
+        // Two adjacent captured chunks along X: 2*(top+bottom) + 6 outer walls = 10 double-sided faces = 80 vertices.
+        std::array<std::uint8_t, 2> pair{1, 1};
+        auto const v2 = capturedChunksShellVertices(0, 64, 0, 31, 70, 15, 0, 1, 0, 0, pair, 0.005f);
+        check(v2.size() == 80);
+
+        // L-shape 3 captured chunks in a 2x2 grid: 3*(top+bottom) + 8 outer walls = 14 double-sided faces = 112 vertices.
+        std::array<std::uint8_t, 4> lshape{1, 1, 1, 0};
+        auto const v3 = capturedChunksShellVertices(0, 64, 0, 31, 70, 31, 0, 1, 0, 1, lshape, 0.005f, true);
+        check(v3.size() == 112);
+        // Complement (the 1 pending chunk in the same 2x2 grid): 6 double-sided faces = 48 vertices.
+        auto const v3Pending = capturedChunksShellVertices(0, 64, 0, 31, 70, 31, 0, 1, 0, 1, lshape, 0.004f, false);
+        check(v3Pending.size() == 48);
+
+        // Non-16-aligned selection clipped across 2 chunks: shared seam stays exact (11.0f), outer walls expand.
+        auto const v4 = capturedChunksShellVertices(5, 64, 0, 20, 70, 15, 0, 1, 0, 0, pair, 0.005f);
+        check(v4.size() == 80);
+        bool hasExactSeam{}, hasExpandedWest{}, hasExpandedEast{};
+        for (auto const& pt : v4) {
+            if (pt.x == 11.0f) hasExactSeam = true;
+            if (pt.x == -0.005f) hasExpandedWest = true;
+            if (pt.x == 16.005f) hasExpandedEast = true;
+        }
+        check(hasExactSeam && hasExpandedWest && hasExpandedEast);
     }
 
     for (int chunks : {1, 3, 5}) {

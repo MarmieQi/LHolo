@@ -3,7 +3,10 @@
 #include "i18n/TextKeys.h"
 #include "structure/capture/CustomStructure.h"
 #include "structure/capture/StructureCapture.h"
+#include <cstdint>
 #include <memory>
+#include <optional>
+#include <vector>
 
 class CompoundTag;
 
@@ -26,6 +29,14 @@ struct CaptureProgress {
     bool operator==(CaptureProgress const&) const = default;
 };
 
+struct CaptureChunkOverlay {
+    std::uint64_t operation{};
+    std::uint64_t done{};
+    Bounds bounds{};
+    int firstX{}, lastX{}, firstZ{}, lastZ{};
+    std::vector<std::uint8_t> captured;
+};
+
 // Producers only enqueue data; the client logic update drains the queue.
 // No UI/protocol dependencies.
 bool submitAction(Request request);
@@ -40,6 +51,7 @@ bool installLocalCaptureSession();
 void uninstallLocalCaptureSession();
 bool localCaptureAvailable();
 CaptureProgress captureProgress();
+std::shared_ptr<CaptureChunkOverlay const> captureChunkOverlay();
 std::shared_ptr<CompoundTag const> readyCaptureNbt(std::uint64_t revision);
 void cancelCapture();
 }

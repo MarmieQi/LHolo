@@ -33,6 +33,7 @@ std::filesystem::path exportedPath;
 std::thread::id exportThread;
 }
 CaptureProgress clientCaptureProgress() { return fakeProgress; }
+std::shared_ptr<CaptureChunkOverlay const> clientCaptureChunkOverlay() { return {}; }
 std::shared_ptr<CompoundTag const> readyClientCaptureNbt(std::uint64_t) { return {}; }
 void cancelClientCapture() { ++cancelCalls; }
 bool installLocalCapture() { return true; }
@@ -43,6 +44,7 @@ void saveLocalCapture(Draft const&, std::filesystem::path const& output) { ++loc
 void cancelLocalCapture() { ++localCancelCalls; }
 void resetLocalCapture() { ++localResets; }
 CaptureProgress localCaptureProgress() { return fakeLocalProgress; }
+std::shared_ptr<CaptureChunkOverlay const> localCaptureChunkOverlay() { return {}; }
 std::shared_ptr<CompoundTag const> readyLocalCaptureNbt(std::uint64_t) { return {}; }
 Snapshot getSnapshot() { return fake; }
 void updateDraft(Draft const& draft) { if (fake.draft != draft) { fake.draft = draft; ++fake.revision; } }

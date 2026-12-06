@@ -125,11 +125,12 @@ LHolo/
 │  ├─ settings/
 │  │  └─ SettingsStore.*        config.json 读写与字段映射
 │  ├─ overlay/
-│  │  └─ BoundsWireframe.*      创建选区和区块边界共用的世界线框
+│  │  ├─ BoundsWireframe.*      区块边界使用的世界线框
+│  │  └─ SelectionBoxOverlay.*  创建选区的三层外壳（半透明白壳、三轴彩色棱线、点 1/点 2 角标及按区块红/绿采集进度）
 │  ├─ render/
 │  │  ├─ OverlayMaterials.h    纠错/整体边框/创建选区共享的原版材质与白纹理查找
 │  │  ├─ ScopedShaderColor.h   绘制颜色的作用域设置与恢复，不持有跨帧状态
-│  │  └─ BoxWireframeMesh.*    局部空间方框的 24 顶点生成与网格构建
+│  │  └─ BoxWireframeMesh.*    局部空间方框线框、三轴棱线与双面外壳的纯几何构建
 │  ├─ structure/
 │  │  ├─ capture/               客户端选区状态、原版结构捕获与 `.mcstructure` 导出
 │  │  ├─ formats/               结构格式解析与 generation 分配
@@ -332,7 +333,8 @@ LHolo/
 - `projection/mesh/ProjectionSectionBuilder.*` 统一生成原版方块、液体代理、方块实体占位和纠错覆盖
   的 CPU 几何；构建输入必须来自显式只读设置，Worker 使用 `UploadMode::Never`，同步回退保持 `Buffered`。
 - 文件整体边框由 `projection/runtime/ProjectionFramePipeline` 在开启时缓存，复用 `render/BoxWireframeMesh` 批量绘制，不进入分区 Worker。
-- 区块边界在 `ProjectionRenderFrame` 的投影激活判断前提交，自有 `BoundsWireframe` 实例与创建选区共用绘制实现。XZ 使用玩家所在的原版区块，Y 使用当前维度高度。白色 1×1 网格绘制在每个区块的四面竖直边界上，共享边界只生成一次。沿用整体结构边框的原版描边材质，按范围和高度缓存为一个网格，跨区块时平移网格。关闭开关时释放网格，现有世界退出与卸载处理统一清理世界线框。开关由 `ProjectionSession` 持有，经现有渲染设置通路持久化到 `rendering.chunkGrid.enabled`，默认关闭。范围保存在 `rendering.chunkGrid.widthInChunks`，可选 1、3、5 个区块边长。
+- 区块边界在 `ProjectionRenderFrame` 的投影激活判断前提交，使用独立的 `overlay/BoundsWireframe` 实例。XZ 使用玩家所在的原版区块，Y 使用当前维度高度。白色 1×1 网格绘制在每个区块的四面竖直边界上，共享边界只生成一次。沿用整体结构边框的原版描边材质，按范围和高度缓存为一个网格，跨区块时平移网格。关闭开关时释放网格，现有世界退出与卸载处理统一清理世界线框。开关由 `ProjectionSession` 持有，经现有渲染设置通路持久化到 `rendering.chunkGrid.enabled`，默认关闭。范围保存在 `rendering.chunkGrid.widthInChunks`，可选 1、3、5 个区块边长。
+- 创建结构世界选区同样在 `ProjectionRenderFrame` 投影激活判断前提交，使用独立的 `overlay/SelectionBoxOverlay` 模块（仅依赖 `render/*`，不依赖 `structure/` 或 `projection/`）：大选区外壳与已采集绿块使用与纠偏一致的覆层材质（0 外扩、硬件深度偏移），未采集红块与点 1/点 2 角标使用 `glow_sign_text` + 局部 `ScopedNoDepthWrite` 配合分层外扩，边框使用原版描边材质；采集期间通过 `CaptureChunkOverlay` 不可变快照按 `(operation, done)` 增量重建合批分块网格，稳态每帧零拷贝。
 - `projection/core/ProjectionState.h` 只声明投影运行态及资源所有权；创建、替换、清理和跨世界校验由
   `ProjectionLifecycle`/`ProjectionRenderFrame` 统一执行，状态类型本身禁止暗藏线程启动或游戏 API 调用。
 - `projection/mesh/ProjectionMeshWorker.*` 只管理单线程 executor、任务异常边界、generation 失效和完成队列；

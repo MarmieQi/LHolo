@@ -29,6 +29,7 @@
 #include "render/RenderCamera.h"
 #include "place/PlaceHelper.h"
 #include "plugin/LHolo.h"
+#include "structure/capture/CaptureActions.h"
 #include "structure/capture/StructureCapture.h"
 #include "structure/StructureLoader.h"
 #include "structure/StructureSession.h"
@@ -354,12 +355,33 @@ void renderProjectionFrame(BaseActorRenderContext& renderContext, bool renderAlp
     }
     ProjectionSession::getInstance().withLockedState(
         [&](ProjectionState& state, WorldWireframes& wireframes) {
-            if (auto const bounds = structure::capture::getBounds()) {
-                wireframes.capture.setBounds(
-                    BlockPos{bounds->min.x, bounds->min.y, bounds->min.z},
-                    BlockPos{bounds->max.x, bounds->max.y, bounds->max.z},
-                    0xFF0000FF
-                );
+            auto const captureSnapshot = structure::capture::getSnapshot();
+            if (captureSnapshot.worldAvailable && (captureSnapshot.draft.first || captureSnapshot.draft.second)) {
+                auto toPos = [](std::optional<structure::capture::Point> const& point) -> std::optional<BlockPos> {
+                    if (!point) return std::nullopt;
+                    return BlockPos{point->x, point->y, point->z};
+                };
+                auto const visualState = structure::capture::captureProgress().ready
+                    ? overlay::SelectionVisualState::Ready
+                    : overlay::SelectionVisualState::Idle;
+                wireframes.capture.setSelection(
+                    toPos(captureSnapshot.draft.first), toPos(captureSnapshot.draft.second), visualState);
+                if (auto const chunkOverlay = structure::capture::captureChunkOverlay()) {
+                    overlay::ChunkProgressSnapshot chunkProgress{
+                        chunkOverlay->operation,
+                        chunkOverlay->done,
+                        BlockPos{chunkOverlay->bounds.min.x, chunkOverlay->bounds.min.y, chunkOverlay->bounds.min.z},
+                        BlockPos{chunkOverlay->bounds.max.x, chunkOverlay->bounds.max.y, chunkOverlay->bounds.max.z},
+                        chunkOverlay->firstX,
+                        chunkOverlay->lastX,
+                        chunkOverlay->firstZ,
+                        chunkOverlay->lastZ,
+                        chunkOverlay->captured,
+                    };
+                    wireframes.capture.setChunkProgress(chunkProgress);
+                } else {
+                    wireframes.capture.setChunkProgress(std::nullopt);
+                }
             } else {
                 wireframes.capture.clear();
             }

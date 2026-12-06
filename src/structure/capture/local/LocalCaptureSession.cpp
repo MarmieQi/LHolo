@@ -114,10 +114,27 @@ std::optional<LocalSession> session;
 CaptureProgress progress;
 std::shared_ptr<CompoundTag const> readyNbt;
 std::uint64_t readyRevision{};
+std::shared_ptr<CaptureChunkOverlay const> chunkOverlay;
 std::uint64_t operation{};
 std::uint64_t scopeCounter{};
 std::optional<std::uint64_t> observedRevision;
 std::chrono::steady_clock::time_point nextLoadProbe{};
+
+std::shared_ptr<CaptureChunkOverlay const> buildChunkOverlay(std::uint64_t op, CaptureChunkGrid const& grid) {
+    auto overlay = std::make_shared<CaptureChunkOverlay>();
+    overlay->operation = op;
+    overlay->done = grid.done;
+    overlay->bounds = grid.bounds;
+    overlay->firstX = grid.firstX;
+    overlay->lastX = grid.lastX;
+    overlay->firstZ = grid.firstZ;
+    overlay->lastZ = grid.lastZ;
+    overlay->captured.resize(grid.captured.size());
+    for (std::size_t i = 0; i < grid.captured.size(); ++i) {
+        overlay->captured[i] = grid.captured[i] ? 1u : 0u;
+    }
+    return overlay;
+}
 
 void logFailure(std::exception const& error) {
     LHolo::getInstance().getSelf().getLogger().error("[capture/local] {}", error.what());
@@ -143,6 +160,7 @@ void finishSession(Level& level, TextKey phase) {
         std::lock_guard lock(progressMutex);
         readyNbt.reset();
         readyRevision = 0;
+        chunkOverlay.reset();
     }
     publish(phase, false, false, completed);
 }
@@ -191,6 +209,7 @@ void updateSelectionProbe(Level& level, Snapshot const& snapshot, std::chrono::s
         std::lock_guard lock(progressMutex);
         readyNbt.reset();
         readyRevision = 0;
+        chunkOverlay.reset();
         if (wasActive) {
             progress.phase = TextKey::CaptureStatusCancelled;
             progress.active = false;
@@ -288,6 +307,7 @@ void tickLocalCapture(Level& level) {
         std::lock_guard lock(progressMutex);
         readyNbt.reset();
         readyRevision = 0;
+        chunkOverlay.reset();
         progress = {};
         return;
     }
@@ -315,12 +335,15 @@ void tickLocalCapture(Level& level) {
         }
         try {
             session.emplace(*start);
+            auto const nextOp = ++operation;
+            auto overlay = buildChunkOverlay(nextOp, session->grid);
             std::lock_guard lock(progressMutex);
             progress = {};
-            progress.operation = ++operation;
+            progress.operation = nextOp;
             progress.active = true;
             progress.total = session->grid.total();
             progress.phase = TextKey::CaptureStatusCollecting;
+            chunkOverlay = std::move(overlay);
         } catch (std::exception const& error) {
             logFailure(error);
             finishSession(level, TextKey::CaptureStatusTemplateFailed);
@@ -383,6 +406,11 @@ void tickLocalCapture(Level& level) {
             std::lock_guard lock(progressMutex);
             readyNbt = std::move(nbt);
             readyRevision = session->revision;
+            chunkOverlay.reset();
+        } else {
+            auto overlay = buildChunkOverlay(operation, session->grid);
+            std::lock_guard lock(progressMutex);
+            chunkOverlay = std::move(overlay);
         }
         publish(ready ? TextKey::CaptureStatusReadyToSave : TextKey::CaptureStatusCollecting,
             !ready, ready, session->grid.done);
@@ -417,6 +445,7 @@ void uninstallLocalCapture() {
     std::lock_guard lock(progressMutex);
     readyNbt.reset();
     readyRevision = 0;
+    chunkOverlay.reset();
     progress = {};
 }
 
@@ -464,12 +493,18 @@ void resetLocalCapture() {
     std::lock_guard lock(progressMutex);
     readyNbt.reset();
     readyRevision = 0;
+    chunkOverlay.reset();
     progress = {};
 }
 
 CaptureProgress localCaptureProgress() {
     std::lock_guard lock(progressMutex);
     return progress;
+}
+
+std::shared_ptr<CaptureChunkOverlay const> localCaptureChunkOverlay() {
+    std::lock_guard lock(progressMutex);
+    return chunkOverlay;
 }
 
 std::shared_ptr<CompoundTag const> readyLocalCaptureNbt(std::uint64_t revision) {

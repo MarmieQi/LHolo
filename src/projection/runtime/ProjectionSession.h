@@ -8,6 +8,7 @@
 #pragma once
 
 #include "overlay/BoundsWireframe.h"
+#include "overlay/SelectionBoxOverlay.h"
 #include "settings/ChunkBoundsWidth.h"
 #include "projection/core/ProjectionState.h"
 #include "projection/runtime/ProjectionDimensionRules.h"
@@ -29,8 +30,8 @@ struct ProjectionAnchor {
 };
 
 struct WorldWireframes {
-    overlay::BoundsWireframe capture;
-    overlay::BoundsWireframe chunk;
+    overlay::SelectionBoxOverlay capture;
+    overlay::BoundsWireframe     chunk;
 };
 
 class ProjectionSession {

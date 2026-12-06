@@ -400,7 +400,7 @@
   "captureStatus.noWorld": "ワールドに入っていません",
   "captureStatus.singleplayerUnsupported": "シングルプレイモードはローカルのシングルプレイワールドでのみ使用できます",
   "captureStatus.needBothPoints": "先に選択範囲の地点 1 と地点 2 を設定してください",
-  "captureStatus.regionNotLoaded": "選択範囲に、クライアントが読み込みを完了していないエリアが含まれています",
+  "captureStatus.regionNotLoaded": "選択範囲に未読み込みのチャンクが含まれています。先に「キャプチャ開始」を実行し、完了後にプレビューしてください",
   "captureStatus.sizeLimit": "選択範囲の寸法または体積が、ゲーム標準のストラクチャー形式で扱える上限を超えています",
   "captureStatus.heightLimit": "選択範囲が、現在のディメンションの高さの範囲を超えています",
   "captureStatus.templateFailed": "ゲーム標準の StructureTemplate で選択範囲を取得できませんでした",

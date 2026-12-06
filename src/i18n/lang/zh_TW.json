@@ -400,7 +400,7 @@
   "captureStatus.noWorld": "尚未進入世界",
   "captureStatus.singleplayerUnsupported": "單人存檔模式僅在本機單人存檔中可用",
   "captureStatus.needBothPoints": "請先設定選取區點 1 和點 2",
-  "captureStatus.regionNotLoaded": "選取區包含用戶端尚未完整載入的區域",
+  "captureStatus.regionNotLoaded": "選取區包含未載入區塊，請先點擊「開始擷取」，完成後即可預覽",
   "captureStatus.sizeLimit": "選區尺寸或體積超出原版結構格式容量",
   "captureStatus.heightLimit": "選區超出目前維度的高度範圍",
   "captureStatus.templateFailed": "原版 StructureTemplate 無法捕獲此選取區",
