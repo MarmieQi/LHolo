@@ -159,6 +159,7 @@
     LHOLO_TEXT_KEY("mapArt.stairPalette", MapArtStairPalette, "") \
     LHOLO_TEXT_KEY("mapArt.emptyImage", MapArtEmptyImage, "") \
     LHOLO_TEXT_KEY("mapArt.palette", MapArtPalette, "")   \
+    LHOLO_TEXT_KEY("mapArt.paletteHint", MapArtPaletteHint, "") \
     LHOLO_TEXT_KEY("mapArt.showPalette", MapArtShowPalette, "")           \
     LHOLO_TEXT_KEY("mapArt.noColors", MapArtNoColors, "")            \
     LHOLO_TEXT_KEY("mapArt.open", MapArtOpen, "")            \

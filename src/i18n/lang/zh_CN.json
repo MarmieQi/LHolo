@@ -129,6 +129,7 @@
   "mapArt.stairPalette": "查看色表（%s 个候选）",
   "mapArt.emptyImage": "未选择图片",
   "mapArt.palette": "可用颜色",
+  "mapArt.paletteHint": "点击色表可自由设置每种颜色使用的方块",
   "mapArt.showPalette": "查看色表（%s 色）",
   "mapArt.noColors": "没有可用的原版平铺地图颜色。",
   "mapArt.open": "选择图片",

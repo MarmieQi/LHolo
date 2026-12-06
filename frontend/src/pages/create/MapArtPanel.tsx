@@ -25,7 +25,7 @@ export function MapArtPanel({labels, mapArt}: {
         <LHoloSelect label={modeLabel} value={state?.mode ?? 0} options={[labels['mapArt.mode2d'], labels['mapArt.mode3d']]}
           disabled={!ready} onChange={mode => submit(`mode:${mode}`)} />
       </LHoloSettingRow>
-      {!!palette?.length && <LHoloSettingRow label={labels['mapArt.palette']}>
+      {!!palette?.length && <LHoloSettingRow label={labels['mapArt.palette']} hint={labels['mapArt.paletteHint']}>
         <LHoloButton
           label={labels[state?.mode === 1 ? 'mapArt.stairPalette' : 'mapArt.showPalette']
             .replace('%s', String(state?.mode === 1 ? enabledCount * 3 : enabledCount))}

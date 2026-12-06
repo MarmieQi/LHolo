@@ -129,6 +129,7 @@
   "mapArt.stairPalette": "Палитра (%s оттенков)",
   "mapArt.emptyImage": "Изображение не выбрано",
   "mapArt.palette": "Доступные цвета",
+  "mapArt.paletteHint": "Откройте палитру, чтобы выбрать блок для каждого цвета",
   "mapArt.showPalette": "Палитра (%s цветов)",
   "mapArt.noColors": "Нет доступных цветов плоской карты из базовой игры.",
   "mapArt.open": "Выбрать изображение",

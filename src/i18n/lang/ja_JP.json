@@ -129,6 +129,7 @@
   "mapArt.stairPalette": "色見本（%s 候補）",
   "mapArt.emptyImage": "画像が選択されていません",
   "mapArt.palette": "使用できる色",
+  "mapArt.paletteHint": "パレットを開くと、各色に使用するブロックを自由に設定できます",
   "mapArt.showPalette": "色見本（%s 色）",
   "mapArt.noColors": "使用できるバニラの平面マップ色がありません。",
   "mapArt.open": "画像を選択",

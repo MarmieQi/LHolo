@@ -129,6 +129,7 @@
   "mapArt.stairPalette": "View palette (%s shades)",
   "mapArt.emptyImage": "No image selected",
   "mapArt.palette": "Available colors",
+  "mapArt.paletteHint": "Open the palette to choose which block is used for each color",
   "mapArt.showPalette": "Palette (%s colors)",
   "mapArt.noColors": "No vanilla flat map colors are available.",
   "mapArt.open": "Choose image",

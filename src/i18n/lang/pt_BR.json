@@ -129,6 +129,7 @@
   "mapArt.stairPalette": "Ver paleta (%s tons)",
   "mapArt.emptyImage": "Nenhuma imagem selecionada",
   "mapArt.palette": "Cores disponíveis",
+  "mapArt.paletteHint": "Abra a paleta para escolher o bloco usado para cada cor",
   "mapArt.showPalette": "Paleta (%s cores)",
   "mapArt.noColors": "Nenhuma cor plana do jogo base está disponível.",
   "mapArt.open": "Escolher imagem",
