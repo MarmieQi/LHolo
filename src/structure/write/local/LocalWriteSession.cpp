@@ -3,6 +3,7 @@
 #include "structure/write/StructureWritePlan.h"
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <map>
 #include <unordered_map>
 #include <utility>
@@ -68,6 +69,7 @@ LocalWriteSession::LocalWriteSession(StructureWritePlan plan)
 
     struct Accumulator {
         std::vector<std::size_t> cellIndices;
+        std::vector<std::size_t> entityIndices;
         int minY{INT_MAX};
         int maxY{INT_MIN};
     };
@@ -77,6 +79,20 @@ LocalWriteSession::LocalWriteSession(StructureWritePlan plan)
         auto const wp = transformWorld(mSource.cells[i].position, mSource);
         auto& acc = grouped[{chunkCoordinate(wp[0]), chunkCoordinate(wp[2])}];
         acc.cellIndices.push_back(i);
+        acc.minY = std::min(acc.minY, wp[1]);
+        acc.maxY = std::max(acc.maxY, wp[1]);
+    }
+
+    for (std::size_t i = 0; i < mSource.entities.size(); ++i) {
+        auto const& pos = mSource.entities[i].localPos;
+        std::array<int, 3> localCell{};
+        for (int axis = 0; axis < 3; ++axis) {
+            int const cell = static_cast<int>(std::floor(pos[axis]));
+            localCell[axis] = std::clamp(cell, 0, mSource.size[axis] - 1);
+        }
+        auto const wp = transformWorld(localCell, mSource);
+        auto& acc = grouped[{chunkCoordinate(wp[0]), chunkCoordinate(wp[2])}];
+        acc.entityIndices.push_back(i);
         acc.minY = std::min(acc.minY, wp[1]);
         acc.maxY = std::max(acc.maxY, wp[1]);
     }
@@ -120,6 +136,7 @@ LocalWriteSession::LocalWriteSession(StructureWritePlan plan)
         slice.worldMax = {std::min(worldMax[0], pos[0] * 16 + 15), acc.maxY, std::min(worldMax[2], pos[1] * 16 + 15)};
         boxLocalBounds(slice.worldMin, slice.worldMax, mSource, slice.localMin, slice.localMax);
         slice.cellIndices = std::move(acc.cellIndices);
+        slice.entityIndices = std::move(acc.entityIndices);
         mMinY = std::min(mMinY, slice.worldMin[1]);
         mMaxY = std::max(mMaxY, slice.worldMax[1]);
         mChunks.push_back(std::move(slice));
@@ -165,7 +182,11 @@ std::optional<StructureWritePlan> LocalWriteSession::makeChunkPlan(std::size_t c
     StructureWritePlan sub;
     sub.target = {chunk.worldMin, mSource.target.dimension, mSource.target.rotation, mSource.target.mirror};
     sub.size = {subX, subY, subZ};
-    sub.sourceWorldOrigin = mSource.sourceWorldOrigin;
+    sub.sourceWorldOrigin = {
+        mSource.sourceWorldOrigin[0] + lMin[0],
+        mSource.sourceWorldOrigin[1] + lMin[1],
+        mSource.sourceWorldOrigin[2] + lMin[2]
+    };
     sub.skipAir = mSource.skipAir;
 
     std::unordered_map<int, int> paletteRemap;
@@ -185,6 +206,11 @@ std::optional<StructureWritePlan> LocalWriteSession::makeChunkPlan(std::size_t c
             remapPalette(cell.liquid),
             cell.blockEntityNbt
         });
+    }
+
+    sub.entities.reserve(chunk.entityIndices.size());
+    for (std::size_t entityIdx : chunk.entityIndices) {
+        sub.entities.push_back(mSource.entities[entityIdx]);
     }
 
     if (!mSource.skipAir) {
@@ -212,7 +238,7 @@ std::optional<StructureWritePlan> LocalWriteSession::makeChunkPlan(std::size_t c
             }
         }
     }
-    if (sub.cells.empty() && sub.regions.empty()) return std::nullopt;
+    if (sub.cells.empty() && sub.regions.empty() && sub.entities.empty()) return std::nullopt;
     return sub;
 }
 

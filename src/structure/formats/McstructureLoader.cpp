@@ -4,6 +4,7 @@
 
 #include "ll/api/service/Bedrock.h"
 #include "mc/deps/nbt/CompoundTag.h"
+#include "mc/deps/nbt/FloatTag.h"
 #include "mc/deps/nbt/IntArrayTag.h"
 #include "mc/deps/nbt/IntTag.h"
 #include "mc/deps/nbt/ListTag.h"
@@ -174,6 +175,22 @@ std::shared_ptr<LoadedStructure> loadMcstructure(std::filesystem::path const& pa
     }
     if (hasHoles) loaded->coverage = std::move(coverage);
     loaded->renderBlocks.finishOrderedCompact();
+    loaded->entities.reserve(input.actorCount());
+    for (std::size_t i = 0; i < input.actorCount(); ++i) {
+        auto raw = input.actorNbt(i);
+        auto tag = CompoundTag::fromBinaryNbt(raw, true);
+        if (!tag || !tag->contains("Pos", Tag::List)) continue;
+        auto const& posList = tag->at("Pos").get<ListTag>();
+        if (posList.size() != 3 || posList[0].getId() != Tag::Float
+            || posList[1].getId() != Tag::Float || posList[2].getId() != Tag::Float)
+            continue;
+        std::array<float, 3> const localPos{
+            posList[0].get<FloatTag>().data - static_cast<float>(input.origin[0]),
+            posList[1].get<FloatTag>().data - static_cast<float>(input.origin[1]),
+            posList[2].get<FloatTag>().data - static_cast<float>(input.origin[2]),
+        };
+        loaded->entities.push_back({localPos, tag->toBinaryNbt()});
+    }
     return loaded;
 } catch (std::exception const& e) {
     error = e.what();

@@ -38,6 +38,7 @@ private:
         std::array<int, 3> localMin{};
         std::array<int, 3> localMax{};
         std::vector<std::size_t> cellIndices;
+        std::vector<std::size_t> entityIndices;
         bool done{};
     };
 

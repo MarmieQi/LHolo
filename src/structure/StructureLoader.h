@@ -71,8 +71,14 @@ struct LoadedStructure {
     std::vector<RegionBox>               regions;
     // Absent when every cell in the source regions is covered.
     std::shared_ptr<CellCoverage const>    coverage;
-    // Original template origin, used by vanilla when relocating block-entity references.
+    struct StructureEntity {
+        std::array<float, 3> localPos{};
+        std::string          nbt;
+    };
+
+    // Original template origin, used by vanilla when relocating block-entity and entity references.
     std::array<int, 3>                    sourceWorldOrigin{};
+    std::vector<StructureEntity>          entities;
     using RenderBlock = StructureBlock;
     StructureBlocks                      renderBlocks;
 

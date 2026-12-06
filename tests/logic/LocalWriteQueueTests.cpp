@@ -234,6 +234,40 @@ int runLocalWriteQueueTests() {
     failed = queue.take();
     check(failed && failed->result == WriteResult::Failed && !failed->detail.empty(), "unknown exception also completes");
 
+    // Entities route to their unique owning chunk and shift sub.sourceWorldOrigin by lMin.
+    {
+        StructureWritePlan entityPlan;
+        entityPlan.target = {{0, 64, 0}, 0, 0, 0};
+        entityPlan.size = {20, 4, 4};
+        entityPlan.sourceWorldOrigin = {100, -60, 200};
+        entityPlan.palette = {"stone"};
+        entityPlan.cells = {{{0, 0, 0}, 0, -1, {}}, {{18, 0, 0}, 0, -1, {}}};
+        entityPlan.entities = {
+            {{2.5f, 1.5f, 1.97f}, "paintingA"},
+            {{18.5f, 1.5f, 2.0f}, "paintingB"},
+        };
+        entityPlan.skipAir = true;
+        LocalWriteSession session(entityPlan);
+        check(session.status().total == 2, "entity test spans two chunks");
+        std::size_t totalEntities{};
+        bool sawChunk0{}, sawChunk1{};
+        for (std::size_t i = 0; i < 2; ++i) {
+            auto sub = session.makeChunkPlan(i);
+            check(sub.has_value(), "chunk plan created");
+            if (!sub) continue;
+            totalEntities += sub->entities.size();
+            if (sub->target.position[0] == 0) {
+                sawChunk0 = sub->entities.size() == 1 && sub->entities[0].nbt == "paintingA"
+                    && sub->sourceWorldOrigin == std::array<int, 3>{100, -60, 200};
+            } else if (sub->target.position[0] == 16) {
+                sawChunk1 = sub->entities.size() == 1 && sub->entities[0].nbt == "paintingB"
+                    && sub->sourceWorldOrigin == std::array<int, 3>{116, -60, 200};
+            }
+        }
+        check(totalEntities == 2 && sawChunk0 && sawChunk1,
+            "entities map to unique chunks with shifted sourceWorldOrigin");
+    }
+
     std::printf("LocalWriteQueueTests: %d failures\n", failures);
     return failures;
 }

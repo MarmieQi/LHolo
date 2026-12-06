@@ -161,6 +161,22 @@ void McstructureInput::readStructure() {
                 mIndices[i] = {position(), length};
                 seek(mIndices[i].offset + 4LL * length);
             }
+        } else if (key == "entities" && type == 9) {
+            auto elem = number<std::uint8_t>();
+            auto n = count();
+            require(elem <= 12 && (elem || !n), "mcstructure 实体列表类型无效");
+            if (elem == 10) {
+                mActors.reserve(static_cast<std::size_t>(n));
+                for (int i = 0; i < n; ++i) {
+                    auto start = position();
+                    skip(10);
+                    mActors.push_back({start, position() - start});
+                }
+            } else if (elem <= 6) {
+                seek(position() + std::int64_t{n} * widths[elem]);
+            } else {
+                for (int i = 0; i < n; ++i) skip(elem);
+            }
         } else skip(type);
     }
 }
@@ -283,6 +299,11 @@ std::string McstructureInput::entityNbt(std::uint32_t index) const {
     auto found = mEntities.find(index);
     if (found == mEntities.end()) return {};
     return std::string("\x0a\0\0", 3) + bytes(found->second);
+}
+
+std::string McstructureInput::actorNbt(std::size_t index) const {
+    if (index >= mActors.size()) return {};
+    return std::string("\x0a\0\0", 3) + bytes(mActors[index]);
 }
 } // namespace detail
 } // namespace lholo::structure

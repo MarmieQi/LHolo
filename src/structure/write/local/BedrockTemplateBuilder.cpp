@@ -55,9 +55,14 @@ std::unique_ptr<StructureTemplate> buildBedrockTemplate(StructureWritePlan const
     defaultPalette["block_position_data"] = std::move(positions);
     CompoundTag palettes;
     palettes["default"] = std::move(defaultPalette);
+    ListTag entities;
+    entities.reserve(plan.entities.size());
+    for (auto const& entity : plan.entities) {
+        if (!entity.nbt.empty()) entities.add(std::make_unique<CompoundTag>(decode(entity.nbt)));
+    }
     CompoundTag structure;
     structure["block_indices"] = std::move(layers);
-    structure["entities"] = ListTag{};
+    structure["entities"] = std::move(entities);
     structure["palette"] = std::move(palettes);
     CompoundTag root;
     root["format_version"] = 2;

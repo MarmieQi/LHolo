@@ -45,7 +45,7 @@ WriteResult placeChunkTemplate(StructureWritePlan const& plan, Level& level, Blo
     if (!structure) return WriteResult::TemplateFailed;
     StructureSettings settings{};
     settings.mIgnoreBlocks = false;
-    settings.mIgnoreEntities = true;
+    settings.mIgnoreEntities = plan.entities.empty();
     settings.mPaletteName = std::string{"default"};
     settings.mStructureSize = BlockPos{plan.size[0], plan.size[1], plan.size[2]};
     settings.mStructureOffset = BlockPos{0, 0, 0};

@@ -23,6 +23,9 @@ StructureWritePlan makeWritePlan(LoadedStructure const& source, WriteTarget targ
     for (auto const& cell : source.renderBlocks)
         plan.cells.push_back({{cell.x, cell.y, cell.z}, index(cell.block), index(cell.liquid),
             cell.blockEntityNbt ? cell.blockEntityNbt->toBinaryNbt() : std::string{}});
+    plan.entities.reserve(source.entities.size());
+    for (auto const& entity : source.entities)
+        plan.entities.push_back({entity.localPos, entity.nbt});
     return plan;
 }
 }

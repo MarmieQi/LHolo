@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace lholo::structure {
 
@@ -29,6 +30,8 @@ public:
     std::uint32_t volume{};
     std::string paletteNbt() const;
     std::string entityNbt(std::uint32_t index) const;
+    std::size_t actorCount() const { return mActors.size(); }
+    std::string actorNbt(std::size_t index) const;
     void readLayer(int layer, std::uint32_t first, std::span<int> destination) const;
 
 private:
@@ -37,6 +40,7 @@ private:
     File mFile{nullptr, &std::fclose};
     Range mPalette, mCompressed;
     std::unordered_map<std::uint32_t, Range> mEntities;
+    std::vector<Range> mActors;
     std::array<Range, 2> mIndices{};
     std::int64_t mLength{};
     void readStructure();

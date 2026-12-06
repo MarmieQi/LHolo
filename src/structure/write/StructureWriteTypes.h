@@ -30,6 +30,10 @@ struct WriteCell {
     int block{-1}, liquid{-1};
     std::string blockEntityNbt;
 };
+struct WriteEntity {
+    std::array<float, 3> localPos{};
+    std::string nbt;
+};
 struct WriteRegion { std::array<int, 3> minimum{}, size{}; };
 struct StructureWritePlan {
     WriteTarget target;
@@ -39,6 +43,7 @@ struct StructureWritePlan {
     std::shared_ptr<CellCoverage const> coverage;
     std::vector<std::string> palette;
     std::vector<WriteCell> cells;
+    std::vector<WriteEntity> entities;
     bool skipAir{};
 };
 }
