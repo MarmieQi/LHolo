@@ -226,6 +226,7 @@
     LHOLO_TEXT_KEY("combo.captureModeSingleplayer", ComboCaptureModeSingleplayer, "")                    \
     LHOLO_TEXT_KEY("hint.captureClientOnly", HintCaptureClientOnly, "")                                  \
     LHOLO_TEXT_KEY("hint.captureSingleplayer", HintCaptureSingleplayer, "")                              \
+    LHOLO_TEXT_KEY("hint.captureReturnToGame", HintCaptureReturnToGame, "")                              \
     LHOLO_TEXT_KEY("section.captureSelection", SectionCaptureSelection, "")                              \
     LHOLO_TEXT_KEY("label.capturePoint1", LabelCapturePoint1, "")                                        \
     LHOLO_TEXT_KEY("label.capturePoint2", LabelCapturePoint2, "")                                        \

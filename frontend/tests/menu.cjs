@@ -592,10 +592,16 @@ assert.equal(buttonByLabel(labels['capture.start']).props.disabled, true);
 captureState({revision: 3, ack: 4, draft: completeDraft, busy: true,
   capture: {active:true,ready:false,selectionLoaded:false,done:1,total:2,phase:labels['captureStatus.waitingChunks']}});
 assert(JSON.stringify(tree.toJSON()).includes('已采集 1 / 2 区块'));
+assert(!JSON.stringify(tree.toJSON()).includes(labels['hint.captureReturnToGame']),
+  'Client capture does not show singleplayer return-to-game hint');
 assert.equal(buttonByLabel(labels['capture.save']), undefined, 'Active capture offers cancellation instead of save');
+captureState({revision: 4, ack: 4, singleplayerAvailable: true, draft: {...completeDraft, mode: 'singleplayer'}, busy: true,
+  capture: {active:true,ready:false,selectionLoaded:false,done:0,total:2,phase:labels['captureStatus.collecting']}});
+assert(JSON.stringify(tree.toJSON()).includes(`${labels['captureStatus.collecting']} · ${labels['hint.captureReturnToGame']}`),
+  'Active singleplayer capture appends return-to-game hint inline with status');
 click(labels['capture.cancel']);
 assert.deepEqual(lastCapture(), {action:'cancel'});
-captureState({revision: 3, ack: 4, draft: completeDraft}); // Cancel retains selection.
+captureState({revision: 5, ack: 4, draft: completeDraft}); // Cancel retains selection.
 assert.equal(inputs()[0].props.value, '-12 63 8');
 assert.equal(buttonByLabel(labels['capture.start']).props.disabled, false);
 captureState({revision: 3, ack: 4, draft: completeDraft,

@@ -24,6 +24,8 @@ export function WorldSelectionPanel({ labels, selection, preview }: {
   const capture = state?.capture;
   const save = capture?.ready || capture?.selectionLoaded;
   const singleplayerUnavailable = mode === 'singleplayer' && !state?.singleplayerAvailable;
+  const statusText = capture?.phase || state?.status || labels['captureStatus.noWorld'];
+  const showReturnHint = mode === 'singleplayer' && !!capture?.active;
   return <>
     <LHoloSectionGroup title={labels['section.captureSelection']}>
       <LHoloSettingRow label={labels['label.captureMode']}>
@@ -34,7 +36,9 @@ export function WorldSelectionPanel({ labels, selection, preview }: {
       </LHoloSettingRow>
     </LHoloSectionGroup>
     <div className="lholo-muted">{labels[mode === 'singleplayer' ? 'hint.captureSingleplayer' : 'hint.captureClientOnly']}</div>
-    <div className="lholo-status">{capture?.phase || state?.status || labels['captureStatus.noWorld']}</div>
+    <div className="lholo-status">
+      {showReturnHint ? `${statusText} · ${labels['hint.captureReturnToGame']}` : statusText}
+    </div>
     {!!capture?.total && <div className="lholo-muted">
       {labels['capture.progress'].replace('%s', String(capture.done)).replace('%s', String(capture.total))}
     </div>}

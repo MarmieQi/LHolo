@@ -325,7 +325,10 @@ void tickLocalCapture(Level& level) {
             session->releaseScopedArea(level);
             session.reset();
         }
-        if (!snapshot.worldAvailable || snapshot.revision != start->revision) return;
+        if (!snapshot.worldAvailable || snapshot.revision != start->revision) {
+            finishSession(level, TextKey::CaptureStatusCancelled);
+            return;
+        }
         auto dim = level.getDimension(DimensionType{start->dimensionId}).lock();
         if (!dim) { finishSession(level, TextKey::CaptureStatusNoWorld); return; }
         auto& region = dim->getBlockSourceFromMainChunkSource();
@@ -335,11 +338,11 @@ void tickLocalCapture(Level& level) {
         }
         try {
             session.emplace(*start);
-            auto const nextOp = ++operation;
-            auto overlay = buildChunkOverlay(nextOp, session->grid);
             std::lock_guard lock(progressMutex);
+            auto const op = progress.operation ? progress.operation : ++operation;
+            auto overlay = buildChunkOverlay(op, session->grid);
             progress = {};
-            progress.operation = nextOp;
+            progress.operation = op;
             progress.active = true;
             progress.total = session->grid.total();
             progress.phase = TextKey::CaptureStatusCollecting;
@@ -456,6 +459,16 @@ bool localCaptureAvailable() {
 void startLocalCapture(Draft const& draft) {
     auto prepared = prepareFromClient();
     if (!prepared) return;
+    auto const totalChunks = CaptureChunkGrid{prepared->bounds, prepared->size}.total();
+    {
+        std::lock_guard lock(progressMutex);
+        progress = {};
+        progress.operation = ++operation;
+        progress.active = true;
+        progress.total = totalChunks;
+        progress.phase = TextKey::CaptureStatusCollecting;
+        chunkOverlay.reset();
+    }
     std::lock_guard lock(queueMutex);
     pendingStart = PendingStart{prepared->bounds, prepared->size, prepared->revision, prepared->dimensionId, draft.includeEntities};
     pendingSave.reset();
@@ -478,8 +491,23 @@ void saveLocalCapture(Draft const& draft, std::filesystem::path const& output) {
 }
 
 void cancelLocalCapture() {
-    std::lock_guard lock(queueMutex);
-    cancelRequested = true;
+    bool cancelledPending{};
+    {
+        std::lock_guard lock(queueMutex);
+        if (pendingStart) {
+            pendingStart.reset();
+            cancelledPending = true;
+        }
+        cancelRequested = true;
+    }
+    if (cancelledPending) {
+        std::lock_guard lock(progressMutex);
+        progress.phase = TextKey::CaptureStatusCancelled;
+        progress.active = false;
+        progress.ready = false;
+        progress.finishedAt = nowMs();
+        chunkOverlay.reset();
+    }
 }
 
 void resetLocalCapture() {

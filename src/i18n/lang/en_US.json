@@ -196,6 +196,7 @@
   "combo.captureModeSingleplayer": "Singleplayer",
   "hint.captureClientOnly": "Client mode supports single-player worlds and servers, but can only save the currently loaded area. Container contents and entity data may be incomplete.",
   "hint.captureSingleplayer": "Singleplayer mode reads directly from the local server with full container and entity data, automatically loading unloaded chunks temporarily.",
+  "hint.captureReturnToGame": "If the game is paused, return to the game to continue",
   "section.captureSelection": "Selection",
   "label.capturePoint1": "Point 1",
   "label.capturePoint2": "Point 2",
