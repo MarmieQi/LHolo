@@ -194,7 +194,7 @@
   "label.captureMode": "模式",
   "combo.captureModeClient": "客户端",
   "combo.captureModeSingleplayer": "单人存档",
-  "hint.captureClientOnly": "客户端模式支持单人存档与服务器，但是只能保存当前已加载的世界范围，不支持保存实体，且容器内容可能不完整",
+  "hint.captureClientOnly": "客户端模式支持单人存档与服务器，未加载区域需玩家自行靠近加载后分块采集，不支持保存实体，且容器内容可能不完整",
   "hint.captureSingleplayer": "单人存档模式直接读取本地服务端数据，包含完整容器与实体，并自动临时加载未加载区块",
   "hint.captureReturnToGame": "若游戏已暂停，请返回游戏继续",
   "section.captureSelection": "结构选区",
