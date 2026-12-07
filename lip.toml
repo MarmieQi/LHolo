@@ -5,6 +5,7 @@ version = "26.60.6"
 [info]
 name = "LHolo"
 description = "适用于 Minecraft Bedrock Windows 的客户端投影模组 / Client-side Schematic mod for Minecraft Bedrock on Windows"
+logo = "https://raw.githubusercontent.com/MarmieQi/LHolo/refs/heads/main/assets/logo.png"
 tags = ["utility", "visual"]
 
 [[variants.""]]
