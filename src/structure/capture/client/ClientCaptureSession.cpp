@@ -48,7 +48,7 @@ struct Session {
         for (auto const& slice : grid.candidatesNear(feet.x, feet.z, viewDistance)) {
             auto const min = toBlockPos(slice.min);
             auto const max = toBlockPos(slice.max);
-            if (!region.areChunksFullyLoaded(min, max)) continue;
+            if (!clientCaptureBlocksReady(region, min, max)) continue;
             auto part = captureBedrockStructure(
                 region, min, BlockPos{slice.partSize[0], slice.partSize[1], slice.partSize[2]}, false);
             auto nbt = part->save();
@@ -147,7 +147,7 @@ void updateSelection(Snapshot const& snapshot, BlockSource* region, std::chrono:
     auto const bounds = getBounds();
     bool const loaded = region && bounds && region->mOwnerThreadID.get() == std::this_thread::get_id()
         && captureSize(*bounds) && bounds->min.y >= region->getMinHeight() && bounds->max.y < region->getMaxHeight()
-        && region->areChunksFullyLoaded(toBlockPos(bounds->min), toBlockPos(bounds->max));
+        && clientCaptureBlocksReady(*region, toBlockPos(bounds->min), toBlockPos(bounds->max));
     std::lock_guard lock(progressMutex);
     progress.selectionLoaded = loaded;
 }
@@ -232,7 +232,8 @@ void saveClientCapture(Draft const& draft, std::filesystem::path const& output) 
     if (!selection) return;
 
     bool const ready = session && session->revision == snapshot.revision && session->grid.complete();
-    if (!ready && !selection->region->areChunksFullyLoaded(toBlockPos(selection->bounds.min), toBlockPos(selection->bounds.max))) {
+    if (!ready && !clientCaptureBlocksReady(
+        *selection->region, toBlockPos(selection->bounds.min), toBlockPos(selection->bounds.max))) {
         {
             std::lock_guard lock(progressMutex);
             progress.selectionLoaded = false;

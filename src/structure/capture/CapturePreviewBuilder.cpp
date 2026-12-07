@@ -5,6 +5,7 @@
 
 #include "i18n/Translator.h"
 #include "structure/StructureLoader.h"
+#include "structure/capture/BedrockStructureCapture.h"
 #include "structure/capture/CaptureActions.h"
 #include "structure/capture/CaptureBounds.h"
 #include "structure/formats/StructureFileLimits.h"
@@ -149,7 +150,9 @@ PreviewBuildResult buildWorldSelectionPreview(Draft const& draft) {
     if ((*size)[1] > region.getMaxHeight() - region.getMinHeight()) {
         return {{}, i18n::tr(i18n::TextKey::PreviewHeightLimit)};
     }
-    if (!region.areChunksFullyLoaded(min, max)) {
+    bool const loadedRegion = draft.mode == CaptureMode::Client
+        ? clientCaptureBlocksReady(region, min, max) : region.areChunksFullyLoaded(min, max);
+    if (!loadedRegion) {
         return {{}, i18n::tr(i18n::TextKey::CaptureStatusRegionNotLoaded)};
     }
 
