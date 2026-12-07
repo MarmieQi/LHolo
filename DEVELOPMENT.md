@@ -170,7 +170,7 @@ LHolo/
 │  │  │  ├─ ProjectionMeshUpload.* 主线程完成队列校验、MeshData 上传与失败回退
 │  │  │  ├─ ProjectionMeshWorker.* 单线程 executor、generation 与完成队列
 │  │  │  ├─ ProjectionRenderer.* 已构建 Mesh/方块实体的 pass 分类与材质提交
-│  │  │  ├─ ProjectionTransparency.* 原生透明面捕获与可见面合并提交缓存
+│  │  │  ├─ ProjectionTransparency.* 原生透明面捕获与分区级排序提交缓存
 │  │  │  ├─ ProjectionMeshOcclusion.* 构建阶段的投影/真实遮挡查询与底面过滤
 │  │  │  └─ ProjectionSectionBuilder.* Worker/同步共用的 section CPU 几何构建
 │  │  ├─ section/               section 状态结构与初始化
@@ -462,9 +462,9 @@ LevelListener，即使首个投影尚未激活，世界销毁回调也先清空�
 - 墙体由 `BlockType::isWallBlock()` 识别，使用 SDK 的 `WallBlock::_desiredConnectionState()` 计算四向 `WallConnectionType`，再使用 `WallBlock::_shouldBePost()` 对已完成连接的状态计算 `WallPostBit`；`Block::setState()` 只选择不可变调色板排列，不写入区域。Java 的 low/tall/up 状态和基岩版自然连接规则可能不同，因此墙体不走栅栏的扁平连接组件，也不直接忽略全部墙状态。禁止调用会写入世界和加入更新队列的 `tryFixWallStates()` 来做投影计算。该通路复用既有纠错预算与方块更新事件，不增加轮询或全图扫描；实机回归覆盖直墙、转角、交叉、上方覆盖、旋转/镜像和邻居增删。
 - `handleConnectionUpdate()` 会把重算结果写进传入的区域，直接调用曾把可选中、有碰撞的幽灵栅栏写进真实世界（重进世界才消失）。因此调用必须包在 `ScopedRegionWriteSuppression` 内（`ProjectionVirtualWorld`），`ProjectionGameHooks` 里的两个 `BlockSource::setBlock` 钩子在抑制期间吞掉写入并返回成功，只取更新的返回值；不要在抑制作用域外做任何依赖写入生效的操作。
 - 所有投影方块实体创建完成后，使用 `BlockActor::isType()` 识别箱子，并在同一虚拟世界作用域内调用原版 `ChestBlockActor::_tryToPairWith()` 配对。必须先建立完整的虚拟方块和方块实体表，再执行配对；结构 NBT 中的 `pairx`/`pairz` 是原世界绝对坐标，不能直接作为投影配对坐标使用。
-- 水和岩浆沿用现有贴图 proxy 单元壳，只在 Missing 状态绘制；保留已有 liquid_depth / 四角液面高度、共享面剔除和透明度。Blend 与液体四边形在上传前保留 POSITION/COLOR/NORMAL/UV0，在同一投影实例的可见分区内统一按面排序、合为一个网格提交；不固定先提交全部玻璃、再提交全部液体。普通画质通过全局材质组按名解析 `beacon_beam_transparent`，保留原有深度、混合与双面状态；材质未就绪跳过该透明通道。不借用信标渲染器对象。实时 terrain atlas 的动画更新继续共享，不依赖额外光照贴图、区块数据或水面预处理缓冲，不增加世界/区块 Hook。
-- Deferred 透明通道使用当前 `ItemInHandRenderer::mMatBlendBlock`（原版 `entity_alphablend`），在透明提交作用域内关闭深度写入并恢复，保留深度测试。完整排序网格单次提交，水/岩浆保留真实图集、UV、群系水色与原始顶点 alpha，无绿色/白纹理、分段提交或诊断日志。用户已于 2026-11-07 确认本版水、岩浆与玻璃显示正常。材质替换与恢复统一提交经过实机验证，但尚未通过 GPU 捕获证明先前变黑的具体着色器原因；后续版本继续回归远近距离、玻璃包水、切换画质和透明排序。
-- 玻璃外观通过几何可见性处理，不恢复会引入闪烁的深度写入和分材质提交。只对原生 Glass 材质且 Block 形状的完整单位方形面记录朝外法线；不猜测原生顶点绕序。相邻同状态且均 Missing 的投影玻璃剔除共享内部面，保留不同颜色、部分面和非 Missing 邻居。提交前按本地相机位置过滤这些玻璃面的背面；液体侧面和顶面保持双面，悬空底面显式设置向下的 `facingNormal`，仅从下方观察时提交。其他 Blend 模型不套用完整玻璃规则。玻璃包水统一排序及底面真实邻域遮挡修复已于 2026-11-03 获得用户实机测试通过确认。
+- 水和岩浆沿用现有贴图 proxy 单元壳，只在 Missing 状态绘制；保留已有 liquid_depth / 四角液面高度、共享面剔除和透明度。Blend 与液体四边形在上传前保留 POSITION/COLOR/NORMAL/UV0，采用两级排序：外层复用 `ProjectionDrawCache::transparentSections` 按分区远到近排序，内层由各分区独立缓存排序后的透明网格（同分区内的 Blend 地形与液体仍合并按面交错排序，不固定先玻璃后液体）。分区内按面中心到相机局部位置 `eye` 的欧氏距离平方排序，原地转头 0 重排、0 重建；移动超过 0.5 格或单面可见性翻转时才重建该分区网格，加载新分区不牵连已上传分区。普通画质通过全局材质组按名解析 `beacon_beam_transparent`，保留原有深度、混合与双面状态；材质未就绪跳过该透明通道。不借用信标渲染器对象。实时 terrain atlas 的动画更新继续共享，不依赖额外光照贴图、区块数据或水面预处理缓冲，不增加世界/区块 Hook。
+- Deferred 透明通道使用当前 `ItemInHandRenderer::mMatBlendBlock`（原版 `entity_alphablend`），在透明提交作用域内关闭深度写入并恢复，保留深度测试。水/岩浆保留真实图集、UV、群系水色与原始顶点 alpha，无绿色/白纹理或诊断日志。用户已于 2026-11-07 确认水、岩浆与玻璃显示正常。材质替换与恢复经过实机验证，但尚未通过 GPU 捕获证明先前变黑的具体着色器原因；后续版本继续回归远近距离、玻璃包水、冰块、切换画质和透明排序。
+- 满格半透明立方体（玻璃、染色玻璃、冰等）通过几何可见性处理，不恢复会引入闪烁的深度写入和分材质提交。构建前对 `RenderBucket::Blend` + `BlockShape::Block` 的 `Glass`/`Ice` 材质执行六邻封闭跳过（邻居均为同方块或实心不透明块且为 Missing 时不进入原版 `tessellateInWorld`）。构建后对所有 `RenderBucket::Blend` + `BlockShape::Block` 的完整单位方形面（由 `projectionUnitFaceNeighbor` 精确判定，非满格块如蜂蜜块不误命中）记录朝外 `facingNormal` 并剔除邻接同状态或实心不透明 Missing 邻居的共享内部面，同时压缩移除隐藏面，保留不同颜色、部分面和非 Missing 邻居。提交前按本地相机位置过滤这些单面背面；液体侧面和顶面保持双面，悬空底面显式设置向下的 `facingNormal`，仅从下方观察时提交。
 - `ProjectionMeshOcclusion` 在构建阶段统一判断完整不透明邻居：Missing/Unknown 使用实际绘制的投影模型，其他状态与投影外位置查询真实方块。`readRealTessellationBlock` 仅在本线程一次查询期间暂停投影方块替换并作用域恢复，不新增世界 Hook 或写入。使用原生 `mIsOpaqueFullBlock`，不按名称、高度或非空气分类；部分与透明支撑不整面遮挡。液体沿用同液体共享面剔除，并补齐四侧和底部的完整不透明遮挡。
 - 普通模型只识别单元精确底平面内、朝下且落在支撑格足迹内的 Quad；抬升、斜面、向上装饰面与越界面保留。Blend 捕获数据直接标记隐藏；其他无索引 QuadList 在原生 `end(Never)` 完成后同步压缩所有非空顶点字段，再走既有上传方式，不猜测或修改 Tessellator 计数。显式索引、其他拓扑或属性长度不一致时保留原网格回退。方块实体占位壳复用相同支撑判断，原版方块实体专用模型仍由原版渲染。
 - 分区记录 `worldOcclusionDependent` 并随完整 Worker 结果发布，纠错覆盖局部重建保留该状态；原版网格化作用域回退读取真实邻居时也设置此标记，覆盖原版已自动省略的底面及连接模型。世界事件按投影范围外扩一格路由，仍在现有纠错预算内只使相邻依赖分区失效，外部格不计入 Extra；子区块加载在本轮开始时最多检查 27 个相交局部分区，不逐格重复失效。位置移动只重建真实邻域依赖分区；切层同步失效相邻分区。没有逐帧世界采样或额外刷新队列，地面增删与重新加载都沿用 revision/generation 防止旧结果覆盖。

@@ -290,7 +290,25 @@ void buildProjectionSection(
                 : (transformedBlock->getBlockType().mIsOpaqueFullBlock
                     ? BlockRenderLayer::RenderlayerOpaque
                     : BlockRenderLayer::RenderlayerAlphatest);
-            layeredBlocks.push_back({transformedBlock, position, layer, renderBucketFor(layer), index,
+            auto const bucket = renderBucketFor(layer);
+            auto const materialType = transformedBlock->getBlockType().mMaterial->mType;
+            bool const fullTranslucentCube = bucket == RenderBucket::Blend
+                && graphics && graphics->mBlockShape == BlockShape::Block
+                && (materialType == SharedTypes::v1_26_20::MaterialType::Glass
+                    || materialType == SharedTypes::v1_26_20::MaterialType::Ice);
+            // Full translucent cubes (ice, glass, stained glass) enclosed on all
+            // six sides by matching or opaque Missing neighbors produce no
+            // visible faces; skip vanilla tessellation entirely.
+            if (state.worldLookup && fullTranslucentCube
+                && state.renderCorrectionState(index) == CorrectionState::Missing
+                && projectionCellEnclosed(true, [&](int dx, int dy, int dz) {
+                    auto const neighborKey = std::tuple{position.x + dx, position.y + dy, position.z + dz};
+                    auto const found = state.worldLookup->blockAt(neighborKey);
+                    return found
+                        && (found == transformedBlock || found->getBlockType().mIsOpaqueFullBlock)
+                        && state.correctionAtWorld(neighborKey) == CorrectionState::Missing;
+                })) return;
+            layeredBlocks.push_back({transformedBlock, position, layer, bucket, index,
                 typeName == "minecraft:bubble_column"});
             ++bucketCounts[static_cast<std::size_t>(layeredBlocks.back().bucket)];
         };
@@ -364,12 +382,12 @@ void buildProjectionSection(
         );
         bool bucketTessellated{};
         auto const bucket = static_cast<RenderBucket>(bucketIndex);
-        struct GlassRange {
+        struct TranslucentCubeRange {
             std::size_t first{}, last{}, structureIndex{};
             BlockPos position;
             Block const* block{};
         };
-        std::vector<GlassRange> glassRanges;
+        std::vector<TranslucentCubeRange> translucentCubeRanges;
         std::vector<ProjectionBottomRange> coveredBottoms;
         for (auto const& layered : layeredBlocks) {
             if (layered.bucket != bucket) continue;
@@ -451,11 +469,10 @@ void buildProjectionSection(
             // A black face is a symptom, not proof of missing lighting/biomes.
             // Its independent diagnostic flag permits only one auto refresh.
             biomeRefresh.blackGrassFace = biomeRefresh.blackGrassFace || grassFaces.hasBlackFace();
-            if (bucket == RenderBucket::Blend
-                && renderBlock.getBlockType().mMaterial->mType == SharedTypes::v1_26_20::MaterialType::Glass) {
+            if (bucket == RenderBucket::Blend) {
                 auto const* graphics = BlockGraphics::getForBlock(renderBlock);
                 if (graphics && graphics->mBlockShape == BlockShape::Block)
-                    glassRanges.push_back({firstPosition, tessellator.mMeshData->mPositions.get().size(),
+                    translucentCubeRanges.push_back({firstPosition, tessellator.mMeshData->mPositions.get().size(),
                         layered.structureIndex, layered.position, &renderBlock});
             }
             bucketTessellated = true;
@@ -479,10 +496,10 @@ void buildProjectionSection(
             && captureProjectionTransparency(transparent->terrain, *tessellator.mMeshData);
         if (retained) {
             hideProjectionBottomFaces(transparent->terrain, coveredBottoms);
-            for (auto const& glass : glassRanges) {
-                std::array<float, 3> const cell{static_cast<float>(glass.position.x - origin.x),
-                    static_cast<float>(glass.position.y - origin.y), static_cast<float>(glass.position.z - origin.z)};
-                for (auto face = glass.first / 4; face < glass.last / 4; ++face) {
+            for (auto const& cube : translucentCubeRanges) {
+                std::array<float, 3> const cell{static_cast<float>(cube.position.x - origin.x),
+                    static_cast<float>(cube.position.y - origin.y), static_cast<float>(cube.position.z - origin.z)};
+                for (auto face = cube.first / 4; face < cube.last / 4; ++face) {
                     auto& quad = transparent->terrain.quads[face];
                     std::array<std::array<float, 3>, 4> vertices;
                     for (std::size_t corner = 0; corner < 4; ++corner) vertices[corner] = quad.vertices[corner].position;
@@ -490,16 +507,19 @@ void buildProjectionSection(
                     if (!offset) continue;
                     for (std::size_t axis = 0; axis < 3; ++axis)
                         quad.facingNormal[axis] = static_cast<float>((*offset)[axis]);
-                    if (state.renderCorrectionState(glass.structureIndex) != CorrectionState::Missing) continue;
-                    auto const neighbor = std::tuple{glass.position.x + (*offset)[0],
-                        glass.position.y + (*offset)[1], glass.position.z + (*offset)[2]};
+                    if (state.renderCorrectionState(cube.structureIndex) != CorrectionState::Missing) continue;
+                    auto const neighbor = std::tuple{cube.position.x + (*offset)[0],
+                        cube.position.y + (*offset)[1], cube.position.z + (*offset)[2]};
                     auto const block = state.worldLookup->blockAt(neighbor);
-                    // Exact block state includes glass color. Hidden layers,
-                    // different colors, real/wrong neighbors and partial faces stay visible.
-                    quad.hidden = quad.hidden || (block && block == glass.block &&
-                                                  state.correctionAtWorld(neighbor) == CorrectionState::Missing);
+                    // Exact block state includes glass color and ice variants.
+                    // Hidden layers, different colors, real/wrong neighbors and
+                    // partial faces stay visible.
+                    quad.hidden = quad.hidden || (block
+                        && (block == cube.block || block->getBlockType().mIsOpaqueFullBlock)
+                        && state.correctionAtWorld(neighbor) == CorrectionState::Missing);
                 }
             }
+            std::erase_if(transparent->terrain.quads, [](auto const& quad) { return quad.hidden; });
         }
         bool const filterNative = !retained && !coveredBottoms.empty();
         auto mesh = tessellator.end(

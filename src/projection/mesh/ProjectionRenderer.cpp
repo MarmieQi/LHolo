@@ -236,16 +236,21 @@ void submitProjectionMeshPass(
             ? oneSidedMaterial : materialExists(alphaMaterial) ? alphaMaterial : blendMaterial);
     } else if (transparentMaterial) {
         ScopedNoDepthWrite noDepthWrite{*transparentMaterial, deferred};
-        if (auto* mesh = prepareProjectionTransparency(state, renderContext)) {
-            if (mesh->isValid()) {
-                auto const count = static_cast<unsigned>(state.transparentCache.order.size() * 4);
-                mesh->renderMesh(renderContext.mScreenContext, *transparentMaterial, *state.terrainTextureVariant,
-                    0, count, emptyOffscreenCaptureDescription(), nullptr);
+        std::array<float, 3> const eyeLocal{
+            camera.x - static_cast<float>(renderOrigin.x),
+            camera.y - static_cast<float>(renderOrigin.y),
+            camera.z - static_cast<float>(renderOrigin.z)
+        };
+        for (auto const section : cache.transparentSections) {
+            auto const prepared = prepareProjectionSectionTransparency(state, section, eyeLocal, renderContext);
+            if (prepared.mesh && prepared.mesh->isValid() && prepared.vertexCount > 0) {
+                prepared.mesh->renderMesh(renderContext.mScreenContext, *transparentMaterial, *state.terrainTextureVariant,
+                    0, prepared.vertexCount, emptyOffscreenCaptureDescription(), nullptr);
             }
         }
-        // Unindexed quad lists use the unified pass above. Keep unsupported
-        // native topology visible through its original mesh, without guessing
-        // how private index/vertex layouts should be decoded.
+        // Unindexed quad lists use the sorted per-section pass above. Keep
+        // unsupported native topology visible through its original mesh,
+        // without guessing how private index/vertex layouts should be decoded.
         for (auto const& draw : cache.transparentTerrain)
             renderTerrainMesh(draw.section, draw.bucket, *transparentMaterial);
     }

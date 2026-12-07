@@ -267,6 +267,17 @@ void testShell() {
         return false;
     }));
     CULL_CHECK(calls == 1);
+    calls = 0;
+    CULL_CHECK(projectionCellEnclosed(true, [&](int, int, int) {
+        ++calls;
+        return true;
+    }));
+    CULL_CHECK(calls == 6);
+    CULL_CHECK(!projectionCellEnclosed(false, [&](int, int, int) {
+        ++calls;
+        return true;
+    }));
+    CULL_CHECK(calls == 6);
     CULL_CHECK(projectionShellFaces(1, [](int, int, int) { return 1; }) == 0);
     CULL_CHECK(projectionShellFaces(1, [](int, int, int) { return 0; }) == 63);
     // Wrong-type > wrong-state > extra > missing: retain category boundaries.

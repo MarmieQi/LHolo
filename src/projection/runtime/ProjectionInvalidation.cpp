@@ -105,7 +105,7 @@ ProjectionInvalidationResult reconcileProjectionInvalidation(
             state.extraScan.reset();
             if (result.geometryTransformChanged) {
                 state.transparentSections.clear();
-                state.transparentCache = {};
+                state.transparentSectionCaches.clear();
                 state.structureBoundsMesh.reset();
             }
             ++state.drawMeshRevision;
@@ -202,7 +202,7 @@ ProjectionInvalidationResult reconcileProjectionInvalidation(
     if (result.geometryTransformChanged) {
         ++state.drawMeshRevision;
         state.transparentSections.clear();
-        state.transparentCache = {};
+        state.transparentSectionCaches.clear();
         state.correctionStates.fill(CorrectionState::Missing);
         for (auto& sectionState : state.sections) {
             for (auto& mesh : sectionState.meshes) mesh.reset();

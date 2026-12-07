@@ -49,6 +49,7 @@ class ProjectionDrawCache {
   public:
     std::array<std::vector<std::size_t>, kProjectionDrawSlotCount> lists;
     std::vector<ProjectionTerrainDraw> transparentTerrain;
+    std::vector<std::size_t> transparentSections;
     std::uint64_t recordBuilds{};
     std::uint64_t orderBuilds{};
     std::uint64_t listBuilds{};
@@ -90,6 +91,7 @@ class ProjectionDrawCache {
                     reserveGrowing(lists[slot], counts[slot]);
             }
             reserveGrowing(transparentTerrain, terrainCount);
+            reserveGrowing(transparentSections, mResidents.size());
             reserveGrowing(mDistanceOrder, mResidents.size());
             mVisible.resize(mResidents.size());
             mActivation = activation;
@@ -150,6 +152,7 @@ class ProjectionDrawCache {
         for (auto& list : lists)
             list.clear();
         transparentTerrain.clear();
+        transparentSections.clear();
         for (std::size_t index = 0; index < mResidents.size(); ++index) {
             auto const& record = mResidents[index];
             if (!mVisible[index])
@@ -170,6 +173,7 @@ class ProjectionDrawCache {
             if (!mVisible[entry.resident])
                 continue;
             auto const& record = mResidents[entry.resident];
+            transparentSections.push_back(record.section);
             if (record.slots & projectionDrawBit(ProjectionDrawSlot::Blend)) {
                 transparentTerrain.push_back(
                     {record.section, static_cast<std::size_t>(ProjectionDrawSlot::Blend)});

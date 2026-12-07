@@ -53,22 +53,33 @@ inline std::optional<std::array<int, 3>> projectionUnitFaceNeighbor(
     return std::nullopt;
 }
 
+inline constexpr float kProjectionTransparentResortDistanceSq = 0.25f;
+
+inline bool projectionTransparentEyeMoved(std::array<float, 3> const& a, std::array<float, 3> const& b) {
+    float const dx = a[0] - b[0];
+    float const dy = a[1] - b[1];
+    float const dz = a[2] - b[2];
+    return dx * dx + dy * dy + dz * dz >= kProjectionTransparentResortDistanceSq;
+}
+
 inline std::vector<std::uint32_t> projectionTransparentOrder(
-    std::span<ProjectionTransparentFaceKey const> faces, std::array<float, 3> const& axis,
-    std::optional<std::array<float, 3>> const& eye = std::nullopt
+    std::span<ProjectionTransparentFaceKey const> faces, std::array<float, 3> const& eye
 ) {
     std::vector<float> depths;
     depths.reserve(faces.size());
     for (auto const& face : faces) {
         auto const& p = face.center;
-        float const depth = p[0] * axis[0] + p[1] * axis[1] + p[2] * axis[2];
-        depths.push_back(std::isfinite(depth) ? depth : -std::numeric_limits<float>::infinity());
+        float const dx = p[0] - eye[0];
+        float const dy = p[1] - eye[1];
+        float const dz = p[2] - eye[2];
+        float const distSq = dx * dx + dy * dy + dz * dz;
+        depths.push_back(std::isfinite(distSq) ? distSq : -std::numeric_limits<float>::infinity());
     }
     std::vector<std::uint32_t> order;
     order.reserve(faces.size());
     for (std::uint32_t index = 0; index < faces.size(); ++index) {
         auto const& face = faces[index];
-        if (eye && !projectionFaceVisible(face, *eye)) continue;
+        if (!projectionFaceVisible(face, eye)) continue;
         order.push_back(index);
     }
     std::sort(order.begin(), order.end(), [&](auto a, auto b) {

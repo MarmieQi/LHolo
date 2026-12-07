@@ -18,8 +18,8 @@ struct ProjectionTransparentVertex {
 struct ProjectionTransparentQuad {
     std::array<ProjectionTransparentVertex, 4> vertices;
     std::array<float, 3> center{};
-    // Nonzero for faces with explicit single-sided visibility: complete glass
-    // cube faces and liquid bottoms. Independent of shader lighting normals.
+    // Nonzero for faces with explicit single-sided visibility: complete translucent
+    // cube faces (glass, ice, etc.) and liquid bottoms. Independent of shader lighting normals.
     std::array<float, 3> facingNormal{};
     bool hidden{};
 };
@@ -30,17 +30,15 @@ struct ProjectionTransparentSection {
     ProjectionTransparentGeometry terrain, liquid;
 };
 
-struct ProjectionTransparentCache {
-    // These owners keep every cached face pointer alive across worker uploads.
-    std::vector<std::shared_ptr<ProjectionTransparentSection const>> sources;
-    std::vector<std::size_t> sections, candidateSections;
+struct ProjectionTransparentSectionCache {
+    // Retains ownership of the section geometry while cached face pointers remain live.
+    std::shared_ptr<ProjectionTransparentSection const> source;
     std::vector<ProjectionTransparentQuad const*> faces;
     std::vector<ProjectionTransparentFaceKey> keys;
     std::vector<std::uint32_t> order;
     std::vector<std::uint32_t> singleSidedFaces;
-    std::array<float, 3> axis{};
     std::array<float, 3> eye{};
-    bool hasAxis{};
+    bool hasEye{};
     std::unique_ptr<mce::Mesh> mesh;
 };
 

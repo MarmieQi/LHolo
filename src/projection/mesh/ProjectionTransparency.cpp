@@ -6,7 +6,6 @@
 #include "mc/client/renderer/BaseActorRenderContext.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
-#include "mc/deps/renderer/Camera.h"
 
 #include <algorithm>
 #include <cmath>
@@ -47,92 +46,70 @@ bool captureProjectionTransparency(ProjectionTransparentGeometry& output, mce::M
     return true;
 }
 
-mce::Mesh* prepareProjectionTransparency(ProjectionState& state, BaseActorRenderContext& context) {
-    auto& cache = state.transparentCache;
-    auto& candidates = cache.candidateSections;
-    candidates.clear();
-    for (auto const& draw : state.drawCache.transparentTerrain) candidates.push_back(draw.section);
-    for (auto section : state.drawCache.lists[static_cast<std::size_t>(ProjectionDrawSlot::Liquid)])
-        candidates.push_back(section);
-    std::sort(candidates.begin(), candidates.end());
-    candidates.erase(std::unique(candidates.begin(), candidates.end()), candidates.end());
-    candidates.erase(std::remove_if(candidates.begin(), candidates.end(), [&](auto section) {
-        return section >= state.transparentSections.size() || !state.transparentSections[section];
-    }), candidates.end());
-    bool changed = candidates != cache.sections;
-    if (!changed) {
-        for (std::size_t i = 0; i < candidates.size(); ++i)
-            changed = changed || cache.sources[i] != state.transparentSections[candidates[i]];
-    }
+PreparedTransparentMesh prepareProjectionSectionTransparency(
+    ProjectionState& state, std::size_t section, std::array<float, 3> const& eyeLocal,
+    BaseActorRenderContext& context
+) {
+    if (section >= state.transparentSections.size() || !state.transparentSections[section])
+        return {};
+    if (state.transparentSectionCaches.size() <= section)
+        state.transparentSectionCaches.resize(state.transparentSections.size());
+    auto& cache = state.transparentSectionCaches[section];
+    auto const& source = state.transparentSections[section];
+    bool const changed = cache.source != source;
     if (changed) {
         cache.faces.clear();
         cache.keys.clear();
-        cache.sources.clear();
         cache.singleSidedFaces.clear();
-        cache.sections = candidates;
-        for (auto section : candidates) {
-            auto source = state.transparentSections[section];
-            auto append = [&](ProjectionTransparentGeometry const& geometry, bool liquid) {
-                for (std::size_t i = 0; i < geometry.quads.size(); ++i) {
-                    auto const& quad = geometry.quads[i];
-                    if (quad.hidden) continue;
-                    auto const id = (static_cast<std::uint64_t>(section) << 32)
-                        | (static_cast<std::uint64_t>(liquid) << 31) | i;
-                    cache.faces.push_back(&quad);
-                    bool const singleSided = quad.facingNormal != std::array<float, 3>{};
-                    cache.keys.push_back({quad.center, id, quad.facingNormal, singleSided});
-                    if (singleSided) cache.singleSidedFaces.push_back(static_cast<std::uint32_t>(cache.keys.size() - 1));
-                }
-            };
-            append(source->terrain, false);
-            append(source->liquid, true);
-            cache.sources.push_back(std::move(source));
-        }
+        cache.source = source;
+        auto append = [&](ProjectionTransparentGeometry const& geometry, bool liquid) {
+            for (std::size_t i = 0; i < geometry.quads.size(); ++i) {
+                auto const& quad = geometry.quads[i];
+                auto const id = (static_cast<std::uint64_t>(section) << 32)
+                    | (static_cast<std::uint64_t>(liquid) << 31) | i;
+                cache.faces.push_back(&quad);
+                bool const singleSided = quad.facingNormal != std::array<float, 3>{};
+                cache.keys.push_back({quad.center, id, quad.facingNormal, singleSided});
+                if (singleSided) cache.singleSidedFaces.push_back(static_cast<std::uint32_t>(cache.keys.size() - 1));
+            }
+        };
+        append(source->terrain, false);
+        append(source->liquid, true);
     }
     if (cache.faces.empty()) {
         cache.mesh.reset();
         cache.order.clear();
-        cache.hasAxis = false;
-        return nullptr;
+        cache.hasEye = false;
+        return {};
     }
-    auto const& camera = context.mScreenContext.camera;
-    auto const clip = camera.getProjectionMatrix() * *camera.viewMatrixStack->top()._m
-        * *camera.worldMatrixStack->top()._m;
-    // Clip W is view depth for the perspective world camera. Its translation
-    // is common to all faces, so only these coefficients affect their order.
-    std::array<float, 3> const axis{clip[0][3], clip[1][3], clip[2][3]};
-    std::array<float, 3> eye{};
-    if (!cache.singleSidedFaces.empty()) {
-        auto const inverse = glm::inverse(*camera.viewMatrixStack->top()._m * *camera.worldMatrixStack->top()._m);
-        eye = {inverse[3].x, inverse[3].y, inverse[3].z};
-    }
-    if (!changed && cache.hasAxis && cache.axis == axis) {
-        bool const sameVisibility = cache.eye == eye || std::all_of(cache.singleSidedFaces.begin(), cache.singleSidedFaces.end(),
-            [&](auto index) {
-                auto const& key = cache.keys[index];
-                return projectionFaceVisible(key, eye) == projectionFaceVisible(key, cache.eye);
-            });
+    if (!changed && cache.hasEye) {
+        bool const sameVisibility = cache.eye == eyeLocal
+            || (!projectionTransparentEyeMoved(cache.eye, eyeLocal)
+                && std::all_of(cache.singleSidedFaces.begin(), cache.singleSidedFaces.end(),
+                    [&](auto index) {
+                        auto const& key = cache.keys[index];
+                        return projectionFaceVisible(key, eyeLocal) == projectionFaceVisible(key, cache.eye);
+                    }));
         if (sameVisibility) {
-            cache.eye = eye;
-            return cache.mesh.get();
+            return {cache.mesh.get(), static_cast<unsigned>(cache.order.size() * 4)};
         }
     }
     if (cache.faces.size() > static_cast<std::size_t>(std::numeric_limits<int>::max() / 4))
         throw std::length_error("Projection transparent vertex count exceeds the engine limit");
-    auto order = projectionTransparentOrder(cache.keys, axis, eye);
-    cache.axis = axis;
-    cache.eye = eye;
-    cache.hasAxis = true;
-    if (!changed && cache.mesh && order == cache.order) return cache.mesh.get();
+    auto order = projectionTransparentOrder(cache.keys, eyeLocal);
+    cache.eye = eyeLocal;
+    cache.hasEye = true;
+    if (!changed && cache.mesh && order == cache.order)
+        return {cache.mesh.get(), static_cast<unsigned>(cache.order.size() * 4)};
     if (order.empty()) {
         cache.mesh.reset();
         cache.order.clear();
-        return nullptr;
+        return {};
     }
 
     // The SDK does not export an index-only update API. Rebuild only this
-    // visible transparent submission when its actual order/geometry changes;
-    // never re-tessellate blocks or rebuild opaque meshes for camera movement.
+    // section's visible transparent submission when its actual order/geometry
+    // changes; never re-tessellate blocks or rebuild unrelated sections.
     Tessellator builder{context.mScreenContext.tessellator.mBufferResourceService};
     builder.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList,
         static_cast<int>(order.size() * 4), false);
@@ -151,11 +128,10 @@ mce::Mesh* prepareProjectionTransparency(ProjectionState& state, BaseActorRender
     data.mAABB = bounds.positions;
     data.mUVAABB = bounds.uv;
     builder.mCount = static_cast<unsigned int>(data.mPositions.get().size());
-    auto mesh = std::make_unique<mce::Mesh>(builder.end(Tessellator::UploadMode::Buffered,
+    cache.mesh = std::make_unique<mce::Mesh>(builder.end(Tessellator::UploadMode::Buffered,
         "LHoloSortedTransparent", SupplementaryFieldAutoGenerationMode{0}));
-    cache.mesh = std::move(mesh);
     cache.order = std::move(order);
-    return cache.mesh.get();
+    return {cache.mesh.get(), static_cast<unsigned>(cache.order.size() * 4)};
 }
 
 } // namespace lholo::projection::detail

@@ -15,25 +15,27 @@ int runProjectionTransparentOrderTests() {
     std::vector<ProjectionTransparentFaceKey> faces{
         {{0, 0, -1}, 0}, {{0, 0, -3}, 1}, {{0, 0, -2}, 2}
     };
-    auto const mixedOrder = projectionTransparentOrder(faces, {0, 0, -1});
+    auto const mixedOrder = projectionTransparentOrder(faces, {0, 0, 0});
     check(mixedOrder == std::vector<std::uint32_t>{1, 2, 0}, "glass/water interleave");
-    check(projectionTransparentOrder(faces, {0, 0, 1}) == std::vector<std::uint32_t>{0, 2, 1}, "opposite view");
+    check(projectionTransparentOrder(faces, {0, 0, -4}) == std::vector<std::uint32_t>{0, 2, 1}, "opposite view");
     faces = {{{-2, 0, 0}, 0}, {{0, 0, 0}, 1}, {{3, 0, 0}, 2}};
-    check(projectionTransparentOrder(faces, {1, 0, 0}) == std::vector<std::uint32_t>{2, 1, 0}, "camera rotation");
+    check(projectionTransparentOrder(faces, {-4, 0, 0}) == std::vector<std::uint32_t>{2, 1, 0}, "distance along X");
     faces = {{{0, 0, -2}, 10}, {{0, 0, -2}, 5}};
-    auto const equalDepth = projectionTransparentOrder(faces, {0, 0, -1});
+    auto const equalDepth = projectionTransparentOrder(faces, {0, 0, 0});
     check(equalDepth == std::vector<std::uint32_t>{1, 0}, "coplanar stable identity");
-    check(projectionTransparentOrder(faces, {0, 0, -1}) == equalDepth, "stationary repeat");
+    check(projectionTransparentOrder(faces, {0, 0, 0}) == equalDepth, "stationary repeat");
     std::reverse(faces.begin(), faces.end());
-    auto const reordered = projectionTransparentOrder(faces, {0, 0, -1});
+    auto const reordered = projectionTransparentOrder(faces, {0, 0, 0});
     check(faces[reordered.front()].id == 5, "input order independent tie");
     faces = {{{0, 0, std::numeric_limits<float>::quiet_NaN()}, 0}, {{0, 0, -2}, 1}};
-    check(projectionTransparentOrder(faces, {0, 0, -1}).front() == 1, "nonfinite depth is deterministic");
-    check(projectionTransparentOrder({}, {0, 0, -1}).empty(), "empty geometry");
+    check(projectionTransparentOrder(faces, {0, 0, 0}).front() == 1, "nonfinite depth is deterministic");
+    check(projectionTransparentOrder({}, {0, 0, 0}).empty(), "empty geometry");
     faces = {{{0, 0, -2}, 0, {0, 0, -1}, true}, {{0, 0, -3}, 1, {0, 0, 1}, true},
         {{0, 0, -2}, 2, {0, 0, -1}, false}};
-    check(projectionTransparentOrder(faces, {0, 0, -1}, std::array<float, 3>{0, 0, 0})
+    check(projectionTransparentOrder(faces, {0, 0, 0})
         == std::vector<std::uint32_t>{1, 2}, "glass backface culled, double-sided liquid retained");
+    check(!projectionTransparentEyeMoved({0, 0, 0}, {0.4f, 0, 0}), "small eye jitter stays cached");
+    check(projectionTransparentEyeMoved({0, 0, 0}, {0.5f, 0, 0}), "half-block move triggers resort");
     std::array<std::array<float, 3>, 4> square{{{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}}};
     check(projectionUnitFaceNeighbor(square, {0, 0, 0}) == std::array<int, 3>{1, 0, 0}, "full cube shared boundary");
     square[2][2] = 0.5f;

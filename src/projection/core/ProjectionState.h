@@ -206,7 +206,7 @@ struct ProjectionState {
     std::vector<std::unique_ptr<mce::Mesh>> wrongFillSectionMeshes;
     std::vector<std::unique_ptr<mce::Mesh>> wrongOutlineSectionMeshes;
     std::vector<std::shared_ptr<ProjectionTransparentSection const>> transparentSections;
-    ProjectionTransparentCache transparentCache;
+    std::vector<ProjectionTransparentSectionCache> transparentSectionCaches;
     std::vector<std::unique_ptr<mce::Mesh>> blockEntityPlaceholderSectionMeshes;
     std::unique_ptr<mce::Mesh>              structureBoundsMesh;
     std::vector<SectionState>               sections;

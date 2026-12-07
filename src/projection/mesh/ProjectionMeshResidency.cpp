@@ -44,10 +44,7 @@ void trimProjectionMeshResidency(ProjectionState& root) {
             file->wrongOutlineSectionMeshes[index].reset();
             file->blockEntityPlaceholderSectionMeshes[index].reset();
             if (index < file->transparentSections.size()) file->transparentSections[index].reset();
-            // An off-screen eviction must not rebuild an unrelated visible
-            // transparent submission. Clear only if it still retains this page.
-            if (std::binary_search(file->transparentCache.sections.begin(), file->transparentCache.sections.end(), index))
-                file->transparentCache = {};
+            if (index < file->transparentSectionCaches.size()) file->transparentSectionCaches[index] = {};
             section.meshBounds = {};
             section.dirty = section.modelDirty = true;
             section.uploadedRevision = 0;
