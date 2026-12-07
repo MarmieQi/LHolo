@@ -37,7 +37,7 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
     ack:0,worldAvailable:true,busy:false,customStatus:'',maxCustomCells:2147483647,maxRequestBytes:262144,error:'',
   };
   let worldSelection: WorldSelectionState = {
-    draft:{mode:'singleplayer',first:null,second:null,includeEntities:false},revision:0,ack:0,
+    draft:{mode:'singleplayer',first:null,second:null,includeEntities:true},revision:0,ack:0,
     worldAvailable:true,singleplayerAvailable:true,busy:false,status:labels['captureStatus.needTwoPoints'],error:'',
     capture:{active:false,ready:false,selectionLoaded:false,done:0,total:0,phase:''},
   };
@@ -131,7 +131,7 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
           worldSelection = { ...worldSelection, ack: request.id, error: labels['oreui.captureChanged'] }; publish(); return;
         }
         worldSelection = { ...worldSelection, draft: request.draft, ack: request.id, error: '' };
-        if (request.action === 'clear') worldSelection.draft = { mode: 'singleplayer', first: null, second: null, includeEntities: false };
+        if (request.action === 'clear') worldSelection.draft = { mode: 'singleplayer', first: null, second: null, includeEntities: true };
         else if (request.action === 'first') worldSelection.draft.first = { x: -79, y: -60, z: 43 };
         else if (request.action === 'second') worldSelection.draft.second = { x: -80, y: -60, z: 29 };
         worldSelection = { ...worldSelection, revision: worldSelection.revision + 1,
@@ -189,11 +189,11 @@ export function createPreviewEngine(labels: MenuLabels, notice: (message: string
       projection={...projection,hasProjection:true};render={...render,maximum:[11,15,4]};
       materials={ready:true,progressReady:true,progressScanning:false,scope:'all',items:previewMaterials};
     } else if(name==='selection') {
-      worldSelection={...worldSelection,status:labels['captureStatus.selectionReady'],draft:{mode:'singleplayer',first:{x:-79,y:-60,z:43},second:{x:-80,y:-60,z:29},includeEntities:false}};
+      worldSelection={...worldSelection,status:labels['captureStatus.selectionReady'],draft:{mode:'singleplayer',first:{x:-79,y:-60,z:43},second:{x:-80,y:-60,z:29},includeEntities:true}};
     } else if(name==='no-world'||name==='reset') {
       projection={...projection,hasProjection:false};materials={ready:false,progressReady:false,progressScanning:false,scope:'all',items:[]};
       render={...render,maximum:[0,0,0],values:{...render.values,axis:0,mode:0,layer:0}};
-      worldSelection={...worldSelection,status:labels[name==='no-world'?'captureStatus.noWorld':'captureStatus.needTwoPoints'],draft:{mode:'singleplayer',first:null,second:null,includeEntities:false}};
+      worldSelection={...worldSelection,status:labels[name==='no-world'?'captureStatus.noWorld':'captureStatus.needTwoPoints'],draft:{mode:'singleplayer',first:null,second:null,includeEntities:true}};
     }
     tasks.context(projection.worldAvailable,projection.hasProjection);
     publish();notice('开发预览：已切换模拟状态。');

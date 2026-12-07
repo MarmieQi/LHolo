@@ -62,10 +62,10 @@ export function WorldSelectionPanel({ labels, selection, preview }: {
     </LHoloSectionGroup>
     {!valid && <div className="lholo-notice">{labels['oreui.invalidCoordinates']}</div>}
     {metrics && <CaptureMetrics labels={labels} {...metrics} />}
-    <LHoloSectionGroup className="lholo-capture-entities">
+    {mode === 'singleplayer' && <LHoloSectionGroup className="lholo-capture-entities">
       <LHoloCheckbox row label={labels['checkbox.includeEntities']}
         value={includeEntities} onChange={setIncludeEntities} disabled={editorDisabled} />
-    </LHoloSectionGroup>
+    </LHoloSectionGroup>}
     <div className="lholo-action-row">
       <LHoloButton label={labels['button.clearSelection']} disabled={disabled} onClick={() => submit('clear')} />
       <LHoloButton label={labels['preview.open']}

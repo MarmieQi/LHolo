@@ -22,7 +22,7 @@ struct Draft {
     CaptureMode         mode{CaptureMode::Singleplayer};
     std::optional<Point> first;
     std::optional<Point> second;
-    bool                includeEntities{};
+    bool                includeEntities{true};
 
     bool operator==(Draft const&) const = default;
 };

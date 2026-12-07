@@ -564,14 +564,13 @@ renderer.act(() => inputs()[1].props.onBlur());
 assert.equal(inputs()[1].props.value, '2 64 -10', 'Leaving the field displays the truncated coordinates');
 assert.equal(inputs()[1].props.disabled, false, 'Typing remains enabled during automatic synchronization');
 editCoordinate(1, '2 64 11'); editCoordinate(1, '2 64 12');
-renderer.act(() => tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-checkbox')).props.onClick());
+assert.equal(tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-checkbox')), undefined, 'Client mode hides includeEntities checkbox');
 assert.equal(lastCapture().id, 2, 'Edits coalesce behind the in-flight request');
 click(labels['page.render']); click(labels['page.createStructure']);
 assert.equal(inputs()[1].props.value, '2 64 12', 'Page navigation preserves coordinate edits');
-const completeDraft = {first: firstCapturePoint, second: {x: 2, y: 64, z: 12}, includeEntities: true};
-captureState({revision: 2, ack: 2, draft: {...completeDraft, second: {...completeDraft.second, z: -10}, includeEntities: false}, status: labels['captureStatus.selectionReady']});
+const completeDraft = {first: firstCapturePoint, second: {x: 2, y: 64, z: 12}, includeEntities: false};
+captureState({revision: 2, ack: 2, draft: {...completeDraft, second: {...completeDraft.second, z: -10}}, status: labels['captureStatus.selectionReady']});
 assert.equal(lastCapture().id, 3, 'Latest edit is sent after the prior acknowledgement');
-assert.equal(lastCapture().draft.includeEntities, true, 'Older acknowledgement cannot overwrite entity edit');
 assert.equal(inputs()[1].props.value, '2 64 12', 'Older acknowledgement cannot overwrite coordinate text');
 assert.equal(lastCapture().draft.second.z, 12, 'Coalesced request carries the newest coordinate');
 captureState({revision: 3, ack: 3, draft: completeDraft, status: labels['captureStatus.selectionReady']});
@@ -599,6 +598,8 @@ captureState({revision: 4, ack: 4, singleplayerAvailable: true, draft: {...compl
   capture: {active:true,ready:false,selectionLoaded:false,done:0,total:2,phase:labels['captureStatus.collecting']}});
 assert(JSON.stringify(tree.toJSON()).includes(`${labels['captureStatus.collecting']} · ${labels['hint.captureReturnToGame']}`),
   'Active singleplayer capture appends return-to-game hint inline with status');
+assert(tree.root.findAllByType('button').find(node => node.props.className?.includes('lholo-checkbox')),
+  'Singleplayer mode shows includeEntities checkbox');
 click(labels['capture.cancel']);
 assert.deepEqual(lastCapture(), {action:'cancel'});
 captureState({revision: 5, ack: 4, draft: completeDraft}); // Cancel retains selection.

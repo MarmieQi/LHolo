@@ -194,7 +194,7 @@
   "label.captureMode": "Modo",
   "combo.captureModeClient": "Cliente",
   "combo.captureModeSingleplayer": "Um jogador",
-  "hint.captureClientOnly": "O modo cliente funciona em mundos de um jogador e servidores, mas só salva a área atualmente carregada. Conteúdos de recipientes e dados de entidades podem ficar incompletos.",
+  "hint.captureClientOnly": "O modo cliente funciona em mundos de um jogador e servidores, mas só salva a área atualmente carregada. Entidades não são salvas e os conteúdos de recipientes podem ficar incompletos.",
   "hint.captureSingleplayer": "O modo de um jogador lê diretamente do servidor local com dados completos de recipientes e entidades, carregando temporariamente chunks descarregados.",
   "hint.captureReturnToGame": "Se o jogo estiver pausado, volte ao jogo para continuar",
   "section.captureSelection": "Seleção",

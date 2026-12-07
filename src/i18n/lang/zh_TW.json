@@ -194,7 +194,7 @@
   "label.captureMode": "模式",
   "combo.captureModeClient": "用戶端",
   "combo.captureModeSingleplayer": "單人存檔",
-  "hint.captureClientOnly": "用戶端模式支援單人存檔與伺服器，但只能儲存目前已載入的世界範圍，且容器內容和實體資料可能不完整",
+  "hint.captureClientOnly": "用戶端模式支援單人存檔與伺服器，但只能儲存目前已載入的世界範圍，不支援儲存實體，且容器內容可能不完整",
   "hint.captureSingleplayer": "單人存檔模式直接讀取本機伺服器資料，包含完整容器與實體，並自動暫時載入未載入區塊",
   "hint.captureReturnToGame": "若遊戲已暫停，請返回遊戲繼續",
   "section.captureSelection": "結構選取區",

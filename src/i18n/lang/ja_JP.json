@@ -194,7 +194,7 @@
   "label.captureMode": "モード",
   "combo.captureModeClient": "クライアント",
   "combo.captureModeSingleplayer": "シングルプレイ",
-  "hint.captureClientOnly": "クライアントモードはシングルプレイのワールドとサーバーに対応していますが、保存できるのは現在読み込まれている範囲のみです。コンテナの中身やエンティティのデータは完全に保存されない場合があります。",
+  "hint.captureClientOnly": "クライアントモードはシングルプレイのワールドとサーバーに対応していますが、保存できるのは現在読み込まれている範囲のみです。エンティティは保存されず、コンテナの中身も完全に保存されない場合があります。",
   "hint.captureSingleplayer": "シングルプレイモードはローカルサーバーのデータを直接読み込み、コンテナやエンティティを含めて未読み込みチャンクも一時的に自動読み込みします。",
   "hint.captureReturnToGame": "ゲームが一時停止中の場合は、ゲームに戻ると続行されます",
   "section.captureSelection": "選択範囲",

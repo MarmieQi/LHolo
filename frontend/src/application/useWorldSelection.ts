@@ -32,7 +32,7 @@ export function useWorldSelection() {
   const [mode, updateMode] = useState<CaptureMode>('singleplayer');
   const [first, updateFirst] = useState('');
   const [second, updateSecond] = useState('');
-  const [includeEntities, updateIncludeEntities] = useState(false);
+  const [includeEntities, updateIncludeEntities] = useState(true);
   const [pendingAction, setPendingAction] = useState<WorldSelectionAction | null>(null);
   const lastRevision = useRef<number | null>(null);
   const nextId = useRef(0);

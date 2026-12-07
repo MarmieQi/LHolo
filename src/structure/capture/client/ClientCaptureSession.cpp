@@ -35,16 +35,14 @@ BlockPos toBlockPos(Point const& point) { return {point.x, point.y, point.z}; }
 
 struct Session {
     std::uint64_t revision;
-    bool includeEntities;
     CaptureChunkGrid grid;
     ChunkStructureMerger merger;
     std::chrono::steady_clock::time_point nextProbe{};
 
-    Session(Bounds bounds, std::array<int, 3> size, std::uint64_t revision, bool includeEntities)
+    Session(Bounds bounds, std::array<int, 3> size, std::uint64_t revision)
         : revision(revision),
-          includeEntities(includeEntities),
           grid(bounds, size),
-          merger(bounds, size, includeEntities) {}
+          merger(bounds, size, false) {}
 
     bool captureNext(BlockSource& region, BlockPos const& feet, int viewDistance) {
         for (auto const& slice : grid.candidatesNear(feet.x, feet.z, viewDistance)) {
@@ -52,7 +50,7 @@ struct Session {
             auto const max = toBlockPos(slice.max);
             if (!region.areChunksFullyLoaded(min, max)) continue;
             auto part = captureBedrockStructure(
-                region, min, BlockPos{slice.partSize[0], slice.partSize[1], slice.partSize[2]}, includeEntities);
+                region, min, BlockPos{slice.partSize[0], slice.partSize[1], slice.partSize[2]}, false);
             auto nbt = part->save();
             if (!nbt) throw std::runtime_error("Failed to serialize captured chunk");
             merger.merge(*nbt, slice.min, slice.partSize);
@@ -206,7 +204,7 @@ void startClientCapture(Draft const& draft) {
     auto selection = currentSelection(draft, player);
     if (!selection) return;
     try {
-        session.emplace(selection->bounds, selection->size, snapshot.revision, draft.includeEntities);
+        session.emplace(selection->bounds, selection->size, snapshot.revision);
         auto const nextOp = ++operation;
         auto overlay = buildChunkOverlay(nextOp, session->grid);
         std::lock_guard lock(progressMutex);
@@ -257,7 +255,7 @@ void saveClientCapture(Draft const& draft, std::filesystem::path const& output) 
             saved = session->write(*selection->region, output);
         } else {
             auto const [x, y, z] = selection->size;
-            auto result = captureBedrockStructure(*selection->region, toBlockPos(selection->bounds.min), {x, y, z}, draft.includeEntities);
+            auto result = captureBedrockStructure(*selection->region, toBlockPos(selection->bounds.min), {x, y, z}, false);
             saved = exportMcstructure(*result, output);
         }
     } catch (std::exception const& error) {
