@@ -1,30 +1,12 @@
 format = 4
 id = "github.com/MarmieQi/LHolo"
-version = "26.60.8"
+version = "26.70.0"
 
 [info]
 name = "LHolo"
 description = "适用于 Minecraft Bedrock 的客户端投影模组 / Client-side Schematic mod for Minecraft Bedrock"
 logo = "https://raw.githubusercontent.com/MarmieQi/LHolo/refs/heads/main/assets/logo.png"
 tags = ["utility", "visual"]
-
-[[variants.""]]
-side = "client"
-platform = "win-x64"
-preserve = [
-    "mods/LHolo/config/config.json",
-    "mods/LHolo/config/palette.json",
-    "mods/LHolo/config/palette-3d.json",
-    "mods/LHolo/data/tasks.json",
-]
-
-[variants."".deps]
-"github.com/LiteLDev/LeviLamina" = ">=26.60.8 <26.61.0"
-
-[[variants."".assets]]
-type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/LHolo-client-windows-x64.zip"]
-place = [{ src = "LHolo/", dest = "mods/LHolo/" }]
 
 [[variants.""]]
 side = "client"

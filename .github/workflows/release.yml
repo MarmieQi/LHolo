@@ -1,8 +1,6 @@
 name: Build and publish release package
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
