@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [26.60.8] - 2026-12-13
+
+### Changed
+
+- `lip.toml` 新增 `android-arm64` 平台变体，安卓端发行包切换为 `.mcmod` 格式（`LHolo-client-android-arm64.mcmod`），支持通过新版 LeviLauncher 与 lip 安装。
+- Windows 版功能与 `26.60.7` 一致，仅同步版本号。
+
 ## [26.60.7] - 2026-12-07
 
 ### Added
