@@ -36,6 +36,9 @@ preserve = [
     "mods/LHolo/data/tasks.json",
 ]
 
+[variants."".deps]
+"github.com/LiteLDev/minecraft" = ">=1.26.70 <1.26.80"
+
 [[variants."".assets]]
 type = "mcmod"
 urls = ["https://{{id}}/releases/download/v{{version}}/LHolo-client-android-arm64.mcmod"]
