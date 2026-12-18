@@ -1,6 +1,6 @@
 format = 4
 id = "github.com/MarmieQi/LHolo"
-version = "26.70.2"
+version = "26.70.3"
 
 [info]
 name = "LHolo"
@@ -23,7 +23,7 @@ preserve = [
 
 [[variants."".assets]]
 type = "zip"
-urls = ["https://{{id}}/releases/download/v{{version}}/LHolo-client-windows-x64.zip"]
+urls = ["https://{{id}}/releases/download/v26.60.8/LHolo-client-windows-x64.zip"]
 place = [{ src = "LHolo/", dest = "mods/LHolo/" }]
 
 [[variants.""]]
