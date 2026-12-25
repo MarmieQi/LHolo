@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [26.70.4] - 2026-12-25
+
+- Android 更新至 `26.70.4`，提高模组的兼容性，适用于 Minecraft Bedrock Android `1.26.70`（ARM64）。
+- Windows 继续使用 [v26.60.8 发行包](https://github.com/MarmieQi/LHolo/releases/download/v26.60.8/LHolo-client-windows-x64.zip)，适用于 Minecraft Bedrock Windows `1.26.60` / LeviLamina `26.60.*`。已安装该版本的 Windows 用户无需重新下载。
+
 ## [26.70.3] - 2026-12-18
 
 - Android 更新至 `26.70.2.post1`，适用于 Minecraft Bedrock Android `1.26.70`（ARM64）。安卓端闭源，仅提供编译好的 `.mcmod`。
